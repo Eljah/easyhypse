@@ -34,7 +34,7 @@ public class RunTest {
     int x=r.X[i],z=r.Z[i];
     assertTrue(x>=8&&x<=72&&z>=8&&z<=72);
     assertTrue(grid.charAt((40+r.south+z)*161+40+r.east+x)-1024>460);
-    for(int j=0;j<i;j++)assertTrue(Math.hypot(x-r.X[j],z-r.Z[j])>6);
+    for(int j=0;j<i;j++)if(r.physical(j)!=r.physical(i))assertTrue(Math.hypot(x-r.X[j],z-r.Z[j])>6);
    }
   }
  }
@@ -50,5 +50,20 @@ public class RunTest {
   history.load("error|bad:100|"+stored);
   assertEquals(20,history.size());assertEquals(124,history.time(0));assertEquals(105,history.time(19));
   assertEquals(700,history.points(0));assertEquals(0,history.points(1));
+ }
+ @Test public void butterflyAndPenalty(){
+  Run r=new Run(12);r.toggle(Run.POSITION);r.reset();
+  assertEquals(Run.BUTTERFLY,r.layout);
+  r.x=r.X[2];r.z=r.Z[2];r.step(.01f,0,1);r.step(.01f,0,1);
+  assertEquals(1,r.penalties);assertEquals(30.02f,r.time,.001f);assertEquals(1,r.next);
+  r.x=r.X[0];r.z=r.Z[0];r.step(.01f,0,1);
+  r.x=r.X[2];r.z=r.Z[2];r.step(.01f,0,1);
+  assertEquals(2,r.penalties);
+  for(int i=1;i<=7;i++){
+   r.x=r.X[i];r.z=r.Z[i];r.step(.01f,0,1);r.step(.01f,0,1);
+   assertEquals(i+1,r.next);assertEquals(2,r.penalties);
+  }
+  assertTrue(r.canSubmit());r.reset();assertEquals(0,r.penalties);
+  assertEquals(Run.ZIGZAG,r.layout);
  }
 }
