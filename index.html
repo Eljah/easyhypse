@@ -14,9 +14,17 @@ nav a:hover,nav a:focus{background:#287165;color:white}
 @media(max-aspect-ratio:999/1000){#quest{left:50%;top:32vw}#quest a,#quest button{font-size:11px;padding:4px 8px}}
 </style>
 <body><nav><a href="easyhypse.apk" download>↓ APK</a><a href="easyhypse.jnlp" download>↓ JNLP</a></nav>
-<div id="quest"><button hidden id="enterXR">VR</button><a href="easyhypse-quest.apk" download>↓ Quest APK</a></div>
+<div id="quest"><button hidden id="enterXR">VR</button></div>
 <div hidden id="xrNote"></div><script src="xr.js"></script>
 <div id="load"><b>EASYHYPSE</b><p></p></div><script>
+// A desktop browser with a connected headset can also support WebXR.
+if(/\b(?:OculusBrowser|MetaQuestBrowser|Quest(?: [123]S?| Pro)?)\b/i.test(navigator.userAgent)){
+ const apk=document.createElement('a');
+ apk.href='easyhypse-quest.apk';
+ apk.download='';
+ apk.textContent='↓ Quest APK';
+ document.getElementById('quest').appendChild(apk);
+}
 function localize(n){
  document.documentElement.lang=['ru','tt','en'][n];
  document.getElementById('enterXR').textContent=['Войти в VR','VR режимына керү','Enter VR'][n];
