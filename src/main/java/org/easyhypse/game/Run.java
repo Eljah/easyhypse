@@ -87,7 +87,7 @@ public final class Run {
   }
   if(zone!=0&&inside!=zone){
    if(physical(next)==zone)next++;
-   else{wrong=zone;penalties++;time+=PENALTY;}
+   else if(zone!=physical(next-1)){wrong=zone;penalties++;time+=PENALTY;}
   }
   inside=zone;
  }

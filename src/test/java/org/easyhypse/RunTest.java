@@ -66,4 +66,32 @@ public class RunTest {
   assertTrue(r.canSubmit());r.reset();assertEquals(0,r.penalties);
   assertEquals(Run.ZIGZAG,r.layout);
  }
+ private static void visit(Run r,int i){
+  r.x=r.X[i];r.z=r.Z[i];r.step(.1f,0,1);
+ }
+ @Test public void revisitingLastPunchIsFreeOnEveryCourse(){
+  Run r=new Run(42);r.aids=0;
+  for(int course=0;course<3;course++){
+   r.reset();
+   for(int i=1;i<7;i++){
+    visit(r,i);
+    for(int repeat=0;repeat<2;repeat++){
+     visit(r,0);
+     float time=r.time;
+     visit(r,i);
+     assertEquals(time+.1f,r.time,.001f);
+     assertEquals(0,r.penalties);
+     assertEquals(i+1,r.next);
+     assertEquals(i*100,r.points());
+    }
+   }
+   visit(r,7);assertTrue(r.canSubmit());assertEquals(0,r.penalties);
+  }
+ }
+ @Test public void exemptionMovesToMostRecentPunch(){
+  Run r=new Run(42);
+  visit(r,1);visit(r,2);visit(r,1);
+  assertEquals(1,r.penalties);assertEquals(30.3f,r.time,.001f);
+  visit(r,2);assertEquals(1,r.penalties);assertEquals(3,r.next);
+ }
 }
