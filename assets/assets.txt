@@ -1,7 +1,7 @@
 d:assets:assets:0:application/unknown:1
-i:ui.png:ui-8bab91e6abebbf497516629dcf3b20ff.png:53801:image/png:1
 t:uslon.txt:uslon-6d62482a688966e7349e92cb41f71ee3.txt:61498:text/plain:1
 t:ui.fnt:ui-790a815bd5f6560a351a7b5c11f74a9a.fnt:15093:application/unknown:1
+i:ui.png:ui-8bab91e6abebbf497516629dcf3b20ff.png:53801:image/png:1
 t:com/badlogic/gdx/graphics/g3d/particles/particles.fragment.glsl:particles.fragment-b90524761fdf09b0a836056d590c30b8.glsl:820:application/unknown:1
 t:com/badlogic/gdx/graphics/g3d/particles/particles.vertex.glsl:particles.vertex-f25b8b2fae10b9bfa09bfdd484923148.glsl:2886:application/unknown:1
 t:com/badlogic/gdx/graphics/g3d/shaders/default.fragment.glsl:default.fragment-e1c018bd48044c8b67c7bbc53145e540.glsl:5874:application/unknown:1
