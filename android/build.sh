@@ -21,11 +21,14 @@ repo=$HOME/.m2/repository/com/badlogicgames/gdx
 core=$repo/gdx/$v/gdx-$v.jar
 loader=$(find "$repo/gdx-jnigen-loader" -name 'gdx-jnigen-loader-[0-9]*.jar' ! -name '*-sources.jar' |sort -V|tail -1)
 test -s "$loader"
+curl -fsSL --retry 3 "$central/gdx-backend-android/$v/gdx-backend-android-$v.aar" -o backend.aar
+echo '8ec3def7d7c26c0104e0edfdd78ffddefe63f84f84374a9aaa2e11ad4ac2a093  backend.aar' | sha256sum -c -
+unzip -qo backend.aar 'res/*'
+"$bt/aapt2" compile --dir res -o res.zip
+"$bt/aapt2" link -I "$api" -A "$root/assets" --manifest "$root/android/AndroidManifest.xml" --version-code "${GITHUB_RUN_NUMBER:-1}" --java src --extra-packages com.badlogic.gdx.backends.android -o raw.apk res.zip
 javac -encoding UTF-8 -source 11 -target 11 -proc:none -cp "$core:$loader:$api" -d classes $(find src "$root/src/main/java/org/easyhypse/game" -name '*.java') "$root/android/AndroidGame.java"
 jar cf app.jar -C classes .
 "$bt/d8" --min-api 26 --lib "$api" --output dex app.jar "$core" "$loader"
-"$bt/aapt2" compile --dir res -o res.zip
-"$bt/aapt2" link -I "$api" -A "$root/assets" --manifest "$root/android/AndroidManifest.xml" --version-code "${GITHUB_RUN_NUMBER:-1}" -o raw.apk res.zip
 for abi in armeabi-v7a arm64-v8a x86 x86_64; do
  mkdir -p "lib/$abi"
  curl -fsSL --retry 3 "$central/gdx-platform/$v/gdx-platform-$v-natives-$abi.jar" -o "$abi.jar"
