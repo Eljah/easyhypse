@@ -30,6 +30,7 @@ public class Web extends GwtApplication {
    connect(((GwtGraphics)Gdx.graphics).getContext(),frameData);
   }
   @Override public void render(){if(!presenting)super.render();}
+  @Override protected native void exitVR() /*-{ $wnd.setTimeout($wnd.easyExitVR,0); }-*/;
   private void toggle(boolean on){presenting=on;recenter();pause();}
   private native void connect(WebGLRenderingContext gl,float[] data) /*-{
    var game=this;

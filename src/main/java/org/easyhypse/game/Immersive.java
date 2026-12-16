@@ -13,62 +13,108 @@ public class Immersive extends Course {
  protected final float[] frameData=new float[66];
  private final Matrix4 view=new Matrix4(),body=new Matrix4(),model=new Matrix4(),pv=new Matrix4();
  private final Matrix4 hand=new Matrix4(),labelPlane=new Matrix4(),tmp=new Matrix4();
- private final Vector3 origin=new Vector3(),head=new Vector3(),point=new Vector3(),north=new Vector3();
+ private final Vector3 origin=new Vector3(),head=new Vector3(),point=new Vector3(),table=new Vector3();
  private final Quaternion q=new Quaternion();
  private float yaw,rotation,zoomFactor=1,held;
  private boolean anchored,turned;
+ private final VrMotion motion=new VrMotion();
+ private boolean steps=true,help,mini,exiting,jogging;
+ private float exitHeld,look,tableYaw,notice;
  private int buttons;
+ private static final int RIGHT_CLICK=256,GUIDE=512;
+ protected void exitVR(){Gdx.app.exit();}
+ private void locateModel(){
+  tableYaw=look*DEG;
+  table.set(head).add(.86f*MathUtils.sin(look),0,-.86f*MathUtils.cos(look));
+  rotation=0;zoomFactor=1;
+ }
+ private String mode(){
+  return mini?tr("Макет","Макет","Model"):external()?tr("За спиной","Арттан","Chase"):tr("От глаз","Үз күземнән","First person");
+ }
  private static final float DEG=MathUtils.radiansToDegrees;
  private Matrix4 pose(Matrix4 m,int p){
   float[] a=frameData;
   return m.set(point.set(a[p],a[p+1],a[p+2]),q.set(a[p+3],a[p+4],a[p+5],a[p+6]));
  }
  public void recenter(){
-  anchored=false;buttons=0;turned=false;held=0;
+  anchored=false;buttons=0;turned=false;held=exitHeld=0;
+  mini=help=exiting=jogging=false;notice=4;motion.reset();
  }
  public void beginFrame(){
   float[] a=frameData;
   float dt=MathUtils.clamp(a[18],0,.12f);
   head.set((a[20]+a[43])*.5f,(a[21]+a[44])*.5f,(a[22]+a[45])*.5f);
-  int now=(int)a[2],press=now&~buttons;buttons=now;
+  boolean active=((int)a[3]&4)==0;
+  look=VrMotion.heading(a[23],a[24],a[25],a[26],look);
+  int now=active?(int)a[2]:0,press=now&~buttons;
+  notice-=dt;
+  if(!active){exitHeld=held=0;buttons=0;motion.reset();}
   if((press&1)!=0)aid(1);
-  if((press&2)!=0){aid(2);rotation=0;zoomFactor=1;}
+  if((press&2)!=0&&!run.finished()){
+   help=false;
+   if(!external()){aid(2);mini=false;}
+   else if(!mini){mini=true;locateModel();}
+   else{mini=false;aid(2);}
+   notice=2;motion.reset();
+  }
   if((press&4)!=0)aid(0);
   if((press&16)!=0)tool(0);
   if((press&32)!=0)tool(1);
   if((press&64)!=0)language();
-  if((now&8)==0)held=0;
-  else if(held<1){held+=dt;if(held>=1){restart();anchored=false;}}
-  if(!anchored){
-   origin.set(head);yaw=run.yaw;anchored=true;
-   // Align initial gaze with the first leg, even if the user faces away from -Z.
-   pose(tmp,20);yaw-=MathUtils.atan2(-tmp.val[Matrix4.M02],tmp.val[Matrix4.M22]);
+  if((press&GUIDE)!=0){help=!help;motion.reset();}
+  if((now&RIGHT_CLICK)!=0){
+   exitHeld+=dt;
+   if(exitHeld>=2&&!exiting){exiting=true;exitVR();}
+  }else{
+   if((buttons&RIGHT_CLICK)!=0&&exitHeld<.65f){steps=!steps;notice=2;motion.reset();}
+   exitHeld=0;
   }
+  buttons=now;
+  if((now&8)==0)held=0;
+  else if(held<1){held+=dt;if(held>=1){
+   restart();anchored=false;help=false;notice=2;motion.reset();
+   if(mini)locateModel();
+  }}
+  if(!anchored){origin.set(head);yaw=run.yaw-look;anchored=true;}
+  if(!external())mini=false;
   float forward=Math.abs(a[0])>.15f?a[0]:0;
   float strafe=Math.abs(a[19])>.15f?a[19]:0;
   int old=run.next,before=run.penalties;
-  if(external()){
-   rotation+=a[1]*dt*80;
-   zoomFactor=MathUtils.clamp(zoomFactor+dt*forward,.55f,1.7f);
-   run.step(dt,0,0);
+  jogging=false;
+  if(mini||!active||held>0||exitHeld>0){
+   if(mini&&active){
+    if(Math.abs(a[1])>.15f)rotation+=a[1]*dt*80;
+    zoomFactor=MathUtils.clamp(zoomFactor+dt*forward,.55f,1.7f);
+   }
+   motion.reset();run.step(dt,0,0);
   }else{
    if(Math.abs(a[1])<.35f)turned=false;
    if(!turned&&Math.abs(a[1])>.72f){
     yaw+=Math.signum(a[1])*MathUtils.PI/6;turned=true;
    }
-   run.yaw=yaw;
    float speed=Math.min(1,(float)Math.sqrt(forward*forward+strafe*strafe));
-   if(speed>0)run.yaw+=MathUtils.atan2(strafe,forward);
-   run.step(dt,speed*((now&128)!=0?.67f:.28f),0);
-   run.yaw=yaw;
+   run.yaw=yaw+look;
+   if(speed>0){
+    motion.reset();run.yaw+=MathUtils.atan2(strafe,forward);
+    speed*=((now&128)!=0?.67f:.28f);
+   }else if(steps&&!run.finished()){
+    speed=motion.sample(head.y,a[18]);jogging=speed>0;
+   }
+   run.step(dt,speed,0);
+   run.yaw=yaw+look;
   }
   events(dt,old,before);
   float x=run.x+run.east,z=run.z+run.south;
-  body.idt().translate(x*M,hill.height(x,z)+1.28f,z*M).rotate(Vector3.Y,-yaw*DEG)
+  float cx=x*M,cz=z*M,cy=hill.height(x,z)+1.28f;
+  if(external()&&!mini){
+   cx-=4.3f*MathUtils.sin(run.yaw);cz+=4.3f*MathUtils.cos(run.yaw);
+   cy=Math.max(cy+.92f,hill.height(cx/M,cz/M)+1.5f);
+  }
+  body.idt().translate(cx,cy,cz).rotate(Vector3.Y,-yaw*DEG)
     .translate(-origin.x,-origin.y,-origin.z);
   float k=.00055f*zoomFactor;
-  model.idt().translate(origin.x,origin.y-.49f,origin.z-.86f)
-    .rotate(Vector3.Y,rotation).scale(k,3*k,k).translate(-(run.east+40)*M,-70,-(run.south+40)*M);
+  model.idt().translate(table.x,table.y-.49f,table.z)
+    .rotate(Vector3.Y,rotation-tableYaw).scale(k,3*k,k).translate(-(run.east+40)*M,-70,-(run.south+40)*M);
  }
  private void shapes(Matrix4 m){
   s.setProjectionMatrix(m);s.begin(ShapeRenderer.ShapeType.Filled);
@@ -79,7 +125,7 @@ public class Immersive extends Course {
   pose(view,p).inv();
   System.arraycopy(frameData,p+7,pv.val,0,16);
   pv.mul(view);
-  if(external()){
+  if(mini){
    cam.combined.set(pv).mul(model);
    cam.position.set((run.east+40)*M,250,(run.south+40)*M);
   }else{
@@ -88,19 +134,25 @@ public class Immersive extends Course {
   }
   Gdx.gl.glDepthMask(true);Gdx.gl.glEnable(GL20.GL_DEPTH_TEST);
   Gdx.gl.glDisable(GL20.GL_BLEND);
-  hill.draw(cam,external()||(run.aids&LINES)!=0,marks);
+  hill.draw(cam,mini||(run.aids&LINES)!=0,marks);
   shapes(cam.combined);
   for(int i=1;i<8;i++)if(!run.duplicate(i)){
    float x=run.X[i]+run.east,z=run.Z[i]+run.south,h=hill.height(x,z);
-   if(external())box(run.passed(i)?teal:orange,x*M,h,z*M,27,35,27);
+   if(mini)box(run.passed(i)?teal:orange,x*M,h,z*M,27,35,27);
    else flag(x*M,h,z*M,run.passed(i));
   }
-  if(external()){
+  if(mini){
    float x=run.x+run.east,z=run.z+run.south;
-   box(blue,x*M,hill.height(x,z),z*M,30,45,30);
+   float h=hill.height(x,z);
+   box(blue,x*M,h,z*M,32,25,32);
+   box(orange,x*M,h+28,z*M,19,9,19);
+   box(dark,x*M+20*MathUtils.sin(run.yaw),h+30,z*M-20*MathUtils.cos(run.yaw),13,5,13);
+  }else if(external()){
+   float x=run.x+run.east,z=run.z+run.south;
+   runner(x*M,hill.height(x,z),z*M);
   }
   s.end();
-  if(!external())for(int i=1;i<8;i++)if(!run.duplicate(i)){
+  if(!mini)for(int i=1;i<8;i++)if(!run.duplicate(i)){
    float x=run.X[i]+run.east,z=run.Z[i]+run.south,y=hill.height(x,z);
    float d=cam.position.dst(x*M,y,z*M);
    if(d>125)continue;
@@ -112,18 +164,30 @@ public class Immersive extends Course {
   }
   Gdx.gl.glDisable(GL20.GL_DEPTH_TEST);
   Gdx.gl.glEnable(GL20.GL_BLEND);Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA,GL20.GL_ONE_MINUS_SRC_ALPHA);
-  if(external()){
+  if(mini){
    // Top of the paper is north, aligned with the model below.
    float k=80*M*.00055f*zoomFactor/400;
-   hand.set(pv).translate(origin.x,origin.y-.11f,origin.z-.86f)
-    .rotate(Vector3.Y,rotation).rotate(Vector3.X,-90).scale(k,k,k);
+   hand.set(pv).translate(table.x,table.y-.11f,table.z)
+    .rotate(Vector3.Y,rotation-tableYaw).rotate(Vector3.X,-90).scale(k,k,k);
    paperMap(hand,true);
   }
   if(((int)frameData[3]&1)!=0){
-   hand.set(pv).mul(pose(tmp,4)).rotate(Vector3.X,-55).translate(0,.148f,0).scale(.00064f,.00064f,.00064f);
-   paperMap(hand,false);
+   instrument(4,.093f,.00072f);
+   if(help)guideCard();else paperMap(hand,false);
   }
   if(compass&&((int)frameData[3]&2)!=0)dial();
+  if(notice>0||exitHeld>.2f||held>.15f||warning>0){
+   float k=.0011f;
+   hand.set(pv).translate(head).rotate(Vector3.Y,-look*DEG).translate(0,.28f,-1.1f).scale(k,k,k);
+   shapes(hand);rect(warning>0?course:dark,-223,-24,446,48);s.end();
+   text(hand);
+   String line=mode()+" · "+stepName();
+
+   if(warning>0)line=tr("Чужой КП +30 с","Ялгыш КП +30 с","Wrong CP +30 s");
+   if(held>.15f)line=tr("Новый старт","Яңа старт","New start");
+   if(exitHeld>.2f)line=tr("Выход из VR","VRдан чыгу","Exit VR")+"  "+(int)(Math.min(2,exitHeld)*50)+"%";
+   label(line,0,0,19,mint);batch.end();
+  }
   batch.setProjectionMatrix(ortho);
   Gdx.gl.glDepthMask(true);
  }
@@ -148,21 +212,58 @@ public class Immersive extends Course {
    String target=run.finished()?tr("Финиш","Финиш","Finish"):tr("КП ","КП ","CP ")+run.next;
    label(target+"    "+pad((int)run.time/60)+":"+pad((int)run.time%60)+"    "+
     (run.eligible()?run.points()+tr(" очк."," очко"," pts"):tr("Тренировка","Күнегү","Training")),0,224,21,white);
-   String hint=tr("A линии · B макет · X я · Y старт","A сызык · B макет · X мин · Y старт","A lines · B model · X me · Y reset");
+   String hint=tr("Левый курок · управление","Сул курок · идарә","Left trigger · controls");
+   if(jogging)hint=tr("Бег на месте","Урында йөгерү","Running in place");
    if(held>0)hint=tr("Новый старт","Яңа старт","New start");
    if(warning>0)hint=tr("Чужой КП +30 с","Ялгыш КП +30 с","Wrong CP +30 s");
    if(flash>0&&!run.finished()&&warning<=0)hint=tr("Взят КП ","КП алынды ","Reached CP ")+(run.next-1);
    label(hint,0,-225,18,mint);
+   batch.end();
+   shapes(m);rect(dark,-200,-315,400,66);s.end();
+   text(m);
+   label("B · "+mode()+"   X · "+tr("Я","Мин","Me")+on((run.aids&POSITION)!=0)+"   A · "+tr("Линии","Сызык","Lines")+on((run.aids&LINES)!=0),0,-266,15,white);
+   label(tr("Левый стик вперёд · Y 1 с старт","Сул стик алга · Y 1 с старт","Left stick forward · Y 1s reset"),0,-294,17,mint);
   }
   batch.end();left=l;bottom=b;side=d;
  }
+ // Grip positions anchor the instruments. Face the midpoint of both eyes,
+ // using gravity as up so the Touch grip axes can never turn text upside down.
+ private void instrument(int i,float lift,float k){
+  float x=frameData[i],y=frameData[i+1]+lift,z=frameData[i+2];
+  float dx=head.x-x,dy=head.y-y,dz=head.z-z;
+  float horizontal=(float)Math.sqrt(dx*dx+dz*dz);
+  hand.set(pv).translate(x,y,z).rotate(Vector3.Y,horizontal<.04f?-look*DEG:MathUtils.atan2(dx,dz)*DEG)
+    .rotate(Vector3.X,-MathUtils.atan2(dy,horizontal)*DEG).scale(k,k,k);
+ }
+ private String on(boolean yes){return yes?" +":" −";}
+ private String stepName(){return tr("Бег на месте","Урында йөгерү","Run in place")+on(steps);}
+ private void guideCard(){
+  shapes(hand);rect(dark,-222,-286,444,572);rect(teal,-222,236,444,50);
+  for(int i=0;i<13;i+=2)rect(nav,-218,196-i*36,436,34);
+  s.end();text(hand);
+  label(tr("Управление","Идарә","Controls")+" · "+mode(),0,260,19,white);
+  row(0,"L",tr("Стик вперёд · движение","Стик алга · хәрәкәт","Stick forward · move"));
+  row(1,"R",tr("Стик вбок · поворот","Стик янга · борылу","Stick sideways · turn"));
+  row(2,"A",tr("Изогипсы","Горизонтальләр","Contours")+on((run.aids&LINES)!=0));
+  row(3,"B",tr("От глаз > за спиной > макет","Күздән > арттан > макет","First > chase > model"));
+  row(4,"X",tr("Позиция","Урын","Position")+on((run.aids&POSITION)!=0));
+  row(5,"Y",tr("1 с · новая дистанция","1 с · яңа юл","1s · new course"));
+  row(6,"L",tr("Захват · штрихи","Кысу · штрихлар","Grip · ticks")+on(marks));
+  row(7,"R",tr("Захват · компас","Кысу · компас","Grip · compass")+on(compass));
+  row(8,"R",tr("Курок · ускорение","Курок · тизләнү","Trigger · sprint"));
+  row(9,"L",tr("Нажать стик · язык","Стикка бас · тел","Click stick · language"));
+  row(10,"R",tr("Нажать · ","Бас · ","Click · ")+stepName());
+  row(11,"R",tr("Держать стик 2 с · выход","Стикка 2 с бас · чыгу","Hold stick 2s · exit VR"));
+  row(12,"L",tr("Курок · вернуть карту","Курок · карта","Trigger · return to map"));
+  label(tr("Макет · L масштаб, R вращение","Макет · L зурлык, R бору","Model · L zoom, R rotate"),0,-258,18,mint);
+  batch.end();
+ }
+ private void row(int i,String key,String action){
+  label(key,-187,213-i*36,19,mint);label(action,18,213-i*36,18,white);
+ }
  private void dial(){
-  pose(hand,11).rotate(Vector3.X,-55).translate(0,.074f,0);
-  tmp.set(body).mul(hand);
-  // Derive azimuth from the horizontal heading of the top edge.
-  north.set(0,1,0).rot(tmp);
-  float a=-MathUtils.atan2(north.x,-north.z);
-  hand.mulLeft(pv).scale(.00072f,.00072f,.00072f);
+  instrument(11,.06f,.00084f);
+  float a=-(yaw+look);
   shapes(hand);s.setColor(dark);s.circle(0,0,76,48);ring(mint,0,0,72,2);
   for(int i=0;i<32;i++){
    float u=a+i*MathUtils.PI2/32,x=MathUtils.sin(u),y=MathUtils.cos(u);

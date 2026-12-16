@@ -20,6 +20,7 @@ public final class QuestGame extends AndroidApplication {
   c.useImmersiveMode=true;c.useGL30=true;c.depth=24;
   initialize(new Immersive(){
    boolean ready;
+   @Override protected void exitVR(){QuestGame.this.finish();}
    @Override public void render(){
     if(!ready){setup();recenter();ready=true;}
     int status=waitFrame(frameData);

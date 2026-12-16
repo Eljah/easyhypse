@@ -33,7 +33,7 @@ typedef struct {
  XrSession session;
  XrSpace local,grip[2];
  XrActionSet actions;
- XrAction stick[2],hand[2],keys[8];
+ XrAction stick[2],hand[2],keys[10];
  XrSessionState state;
  XrTime time,previous;
  int running;
@@ -52,7 +52,8 @@ static void controls(JNIEnv *env){
   "/user/hand/right/input/a/click","/user/hand/right/input/b/click",
   "/user/hand/left/input/x/click","/user/hand/left/input/y/click",
   "/user/hand/right/input/squeeze/value","/user/hand/left/input/squeeze/value",
-  "/user/hand/left/input/thumbstick/click","/user/hand/right/input/trigger/value"
+  "/user/hand/left/input/thumbstick/click","/user/hand/right/input/trigger/value",
+  "/user/hand/left/input/trigger/value","/user/hand/right/input/thumbstick/click"
  };
  XrActionSuggestedBinding list[COUNT(bindings)];
  for(int i=0;i<COUNT(bindings);i++){
@@ -60,7 +61,7 @@ static void controls(JNIEnv *env){
   snprintf(ci.actionName,sizeof ci.actionName,"input_%d",i);
   snprintf(ci.localizedActionName,sizeof ci.localizedActionName,"Control %d",i);
   ci.actionType=i<2?XR_ACTION_TYPE_VECTOR2F_INPUT:i<4?XR_ACTION_TYPE_POSE_INPUT:
-   (i==8||i==9||i==11)?XR_ACTION_TYPE_FLOAT_INPUT:XR_ACTION_TYPE_BOOLEAN_INPUT;
+   (i==8||i==9||i==11||i==12)?XR_ACTION_TYPE_FLOAT_INPUT:XR_ACTION_TYPE_BOOLEAN_INPUT;
   XrAction *a=i<2?xr.stick+i:i<4?xr.hand+(i-2):xr.keys+(i-4);
   TRY(xrCreateAction(xr.actions,&ci,a));list[i].action=*a;
   TRY(xrStringToPath(xr.instance,bindings[i],&list[i].binding));
@@ -194,6 +195,7 @@ JNIEXPORT jint JNICALL JNI(waitFrame)(JNIEnv *env,jobject activity,jfloatArray d
   xr.planes[i].pose=views[i].pose;xr.planes[i].fov=views[i].fov;
   pose(a+20+23*i,views[i].pose);projection(a+27+23*i,views[i].fov);
  }
+ if(xr.state!=XR_SESSION_STATE_FOCUSED)a[3]=4;
  if(xr.state==XR_SESSION_STATE_FOCUSED){
   XrActiveActionSet active={xr.actions,XR_NULL_PATH};
   XrActionsSyncInfo sync={XR_TYPE_ACTIONS_SYNC_INFO};sync.countActiveActionSets=1;sync.activeActionSets=&active;
@@ -213,9 +215,9 @@ JNIEXPORT jint JNICALL JNI(waitFrame)(JNIEnv *env,jobject activity,jfloatArray d
     }
    }
   }
-  for(int i=0;i<8;i++){
+  for(int i=0;i<10;i++){
    gi.action=xr.keys[i];
-   if(i==4||i==5||i==7){
+   if(i==4||i==5||i==7||i==8){
     XrActionStateFloat v={XR_TYPE_ACTION_STATE_FLOAT};STEP(xrGetActionStateFloat(xr.session,&gi,&v));
     if(v.isActive&&v.currentState>.65f)a[2]+=1<<i;
    }else{
