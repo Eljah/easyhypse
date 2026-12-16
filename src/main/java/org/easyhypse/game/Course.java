@@ -25,7 +25,7 @@ public class Course extends ApplicationAdapter {
  private final Color dark=c("122c31"),paper=c("fffbeb"),ink=c("253635"),mud=c("bc7740"),bold=c("934c21"),
   course=c("b21673"),white=c("ffffff"),teal=c("087b70"),mint=c("a4ead3"),orange=c("ff5925"),nav=c("25454a"),
   sky=c("58ade0"),mist=c("d6edeb"),blue=c("00759a"),glass=c("142f36ca");
- private float W,H,scale,bar,left,bottom,side,vw,vh,vy,zoom=14,pitch=0,flash;
+ private float W,H,scale,bar,left,bottom,side,vw,vh,vy,zoom=14,pitch=0,orbit,flash;
  private boolean tall;
  private int stick=-1,look=-1;
  private float ox,oy,move,turn,lx,ly;
@@ -58,7 +58,7 @@ public class Course extends ApplicationAdapter {
     if(p==stick){move=MathUtils.clamp((f-oy)/32,-1,1);turn=MathUtils.clamp((a-ox)/42,-1,1);}
     if(p==look){
      
-     run.yaw+=(a-lx)*.007f;pitch=MathUtils.clamp(pitch+(f-ly)*.005f,-.7f,.7f);
+     if(external())orbit+=(a-lx)*.007f;else run.yaw+=(a-lx)*.007f;pitch=MathUtils.clamp(pitch+(f-ly)*.005f,-.7f,.7f);
      lx=a;ly=f;
     }
    }
@@ -69,8 +69,8 @@ public class Course extends ApplicationAdapter {
  }
  private void release(int p){if(stick==p){stick=-1;turn=move=0;}if(look==p)look=-1;}
  public void pause(){release(stick);release(look);}
- void aid(int i){run.toggle(1<<i);pitch=0;}
- void restart(){run.reset();pitch=flash=0;pause();}
+ void aid(int i){run.toggle(1<<i);pitch=orbit=0;}
+ void restart(){run.reset();pitch=orbit=flash=0;pause();}
  boolean external(){return (run.aids&CAMERA)!=0;}
  void change(float d){if(external())zoom=MathUtils.clamp(zoom+d,5,185);}
  public void resize(int width,int height){
@@ -93,8 +93,11 @@ public class Course extends ApplicationAdapter {
   Gdx.gl.glClearColor(.08f,.18f,.2f,1);
   Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT|GL20.GL_DEPTH_BUFFER_BIT);
   paint();s.rect(0,vy,vw,vh,mist,mist,sky,sky);
-  s.setColor(c("fff5c7"));s.circle(vw*.77f,vy+vh*.78f,Math.min(vw,vh)*.061f,48);
+  HdpiUtils.glScissor(0,Math.round(vy*scale),Math.round(vw*scale),Math.round(vh*scale));
+  Gdx.gl.glEnable(GL20.GL_SCISSOR_TEST);
+  skyline();
   s.end();
+  Gdx.gl.glDisable(GL20.GL_SCISSOR_TEST);
   world();
   paint();map();hud();s.end();
   batch.begin();labels();batch.end();
@@ -103,10 +106,34 @@ public class Course extends ApplicationAdapter {
   Gdx.gl.glEnable(GL20.GL_BLEND);Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA,GL20.GL_ONE_MINUS_SRC_ALPHA);
   s.setProjectionMatrix(ortho);s.begin(ShapeRenderer.ShapeType.Filled);
  }
+ void skyline(){
+  float az=(run.yaw+orbit)/MathUtils.PI2;
+  for(int i=0;i<20;i++){
+   float x=(i*.05f-az+.05f)%1;
+   if(x<-.5f)x++;if(x>.5f)x--;
+   float cx=vw*(.5f+x*5),cy=vy+vh*(.66f+.09f*MathUtils.sin(i*7)+.12f*MathUtils.cos(i*3));
+   if(cx< -vw*.2f||cx>vw*1.2f)continue;
+   if(i==0){
+    s.setColor(c("fff6d2"));s.circle(cx,cy,Math.min(vw,vh)*.057f,48);
+   }else{
+    s.setColor(c("ffffff9a"));
+    float a=vw*(.058f+.017f*(i%3));
+    s.ellipse(cx-a,cy-a*.12f,2*a,a*.24f,32);
+    s.ellipse(cx-a*.56f,cy-a*.09f,a*.95f,a*.38f,32);
+   }
+  }
+  s.setColor(c("a6c8d1"));
+  for(int i=0;i<100;i++){
+   float a=i/100f, b=a+.01f;
+   float ya=vy+vh*(.458f-pitch*.65f+.018f*MathUtils.sin((a/5+az)*69.115f)+.006f*MathUtils.sin((a/5+az)*245.044f));
+   float yb=vy+vh*(.458f-pitch*.65f+.018f*MathUtils.sin((b/5+az)*69.115f)+.006f*MathUtils.sin((b/5+az)*245.044f));
+   s.triangle(a*vw,vy,a*vw,ya,b*vw,yb);s.triangle(a*vw,vy,b*vw,vy,b*vw,yb);
+  }
+ }
  void world(){
   HdpiUtils.glViewport(0,Math.round(vy*scale),Math.round(vw*scale),Math.round(vh*scale));
   float x=run.x*M,z=run.z*M,y=hill.height(run.x,run.z);
-  float dx=MathUtils.sin(run.yaw),dz=-MathUtils.cos(run.yaw);
+  float dx=MathUtils.sin(run.yaw+orbit),dz=-MathUtils.cos(run.yaw+orbit);
   cam.viewportWidth=vw;cam.viewportHeight=vh;cam.fieldOfView=63;cam.near=.09f;cam.far=5000;
   cam.up.set(0,1,0);
   if(external()){
@@ -181,11 +208,11 @@ public class Course extends ApplicationAdapter {
    float x=mx(X[i]),y=my(Z[i]);
    if(i>0){
     float px=mx(X[i-1]),py=my(Z[i-1]),t=r/Vector2.dst(x,y,px,py);
-    s.setColor(col);s.rectLine(x+(px-x)*t,y+(py-y)*t,px+(x-px)*t,py+(y-py)*t,2);
+    s.setColor(course);s.rectLine(x+(px-x)*t,y+(py-y)*t,px+(x-px)*t,py+(y-py)*t,2);
     ring(col,x,y,r,2.6f);
     if(i==X.length-1)ring(col,x,y,r*.72f,1.8f);
     if(i<run.next){s.setColor(col);s.circle(x,y,3);}
-    s.setColor(paper);s.circle(x+r+7,y+r+5,10);
+    s.setColor(paper);s.circle(x+r+9,y+r+7,11);
    }else{
     s.setColor(course);
     for(int k=0;k<3;k++){
@@ -222,7 +249,7 @@ public class Course extends ApplicationAdapter {
   s.setColor(mint);s.circle(x+turn*24,y+move*24,15,28);
   if(external()){rect(glass,vw-53,vy+vh-90,41,40);rect(glass,vw-53,vy+vh-135,41,40);}
   if(run.finished()||flash>0)rect(dark,vw/2-117,vy+vh*.6f-23,234,46);
-  if(run.time==0)rect(glass,vw-208,vy+14,196,49);
+  if(run.time==0)rect(glass,vw-216,vy+14,208,65);
  }
  void label(String value,float x,float y,float size,Color color){
   font.getData().setScale(size/36);font.setColor(color);
@@ -237,7 +264,7 @@ public class Course extends ApplicationAdapter {
   label("КП "+(run.next-1)+"/7",W*(tall?.71f:.78f),t,tall?13:17,white);
   label(pad((int)run.time/60)+":"+pad((int)run.time%60),W-(tall?39:57),t,tall?16:23,white);
   for(int i=0;i<4;i++)label((tall?"":(i==3?"R   ":i+1+"   "))+buttons[i],(i+.5f)*W/4,30,tall?13:17,(run.aids&(1<<i))!=0?ink:white);
-  for(int i=1;i<X.length;i++)label(""+i,mx(X[i])+side*.023f+7,my(Z[i])+side*.023f+5,17,i<run.next?teal:course);
+  for(int i=1;i<X.length;i++)label(""+i,mx(X[i])+side*.023f+9,my(Z[i])+side*.023f+7,17,i<run.next?teal:course);
   label("С",left+20,bottom+side-15,14,ink);
   label("100 м",left+32,bottom+22,12,ink);
   label("Сечение 5 м",left+109,bottom+19,12,ink);
@@ -247,8 +274,9 @@ public class Course extends ApplicationAdapter {
   if(external()){label("+",vw-33,vy+vh-70,24,white);label("−",vw-33,vy+vh-115,24,white);}
   if(flash>0||run.finished())label(run.finished()?(run.canSubmit()?"Финиш · "+run.points()+" очков":"Финиш · тренировка"):"КП "+(run.next-1)+" взят",vw/2,vy+vh*.6f,17,mint);
   if(run.time==0){
-   label("Стрелки или джойстик",vw-110,vy+46,13,white);
-   label("Обзор · потяните экран",vw-110,vy+28,12,mint);
+   label("Стрелки или джойстик",vw-112,vy+64,13,white);
+   label(run.eligible()?"КП · 100 очков · радиус 10 м":"Зачёт · отключите всё и заново",vw-112,vy+28,11,white);
+   label("Обзор · потяните экран",vw-112,vy+46,12,mint);
   }
  }
  public void dispose(){batch.dispose();font.dispose();hill.dispose();s.dispose();}

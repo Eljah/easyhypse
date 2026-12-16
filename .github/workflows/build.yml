@@ -4,7 +4,7 @@ on:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 concurrency: easyhypse-pages
@@ -28,6 +28,19 @@ jobs:
           jarsigner -keystore "$RUNNER_TEMP/sign.p12" -storepass:env PASS target/site/easyhypse.jar easyhypse
           jarsigner -verify target/site/easyhypse.jar
           cd target/site && sha256sum easyhypse.jar > SHA256SUMS
+      - name: Publish static distribution branch
+        run: |
+          git fetch origin gh-pages
+          git worktree add --detach ../pages origin/gh-pages
+          cd ../pages
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git rm -r --ignore-unmatch assets game
+          cp -r "$GITHUB_WORKSPACE"/target/site/. .
+          touch .nojekyll
+          git add .
+          git commit -m "Publish Easyhypse from $GITHUB_SHA"
+          git push origin HEAD:gh-pages
       - uses: actions/upload-artifact@v4
         with:
           name: Easyhypse
@@ -42,8 +55,5 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/configure-pages@v5
-        with:
-          enablement: true
       - id: deployment
         uses: actions/deploy-pages@v4

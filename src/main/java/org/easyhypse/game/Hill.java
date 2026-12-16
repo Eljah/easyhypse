@@ -21,10 +21,10 @@ final class Hill {
    if(x>=0&&z>=0&&x<80&&z<80)contour(x,z);
   }
   Random r=new Random(415);
-  for(int i=0;i<11000;i++){
+  for(int i=0;i<22000;i++){
    float x=r.nextFloat()*80,z=r.nextFloat()*80,y=height(x,z);
    if(y<50)continue;
-   float w=.16f+r.nextFloat()*.38f;
+   float w=.22f+r.nextFloat()*.43f;
    for(int j=-1;j<=1;j++){
     vertex(x*M-w*.35f,y-.09f,z*M,.37f,.48f,.18f);
     vertex(x*M+w*.35f,y-.09f,z*M,.39f,.52f,.21f);
@@ -34,9 +34,13 @@ final class Hill {
   mesh=make(vertices);vertices.clear();
   String v="attribute vec3 a_position; attribute vec3 a_color; uniform mat4 vp; varying vec3 tint; varying vec3 pos; void main(){pos=a_position;tint=a_color;gl_Position=vp*vec4(pos,1.);}";
   String f="#ifdef GL_ES\nprecision highp float;\n#endif\nvarying vec3 pos; varying vec3 tint; uniform vec3 eye; uniform float show; void main(){"+
-    "float d=length(eye-pos);vec3 c=tint;float b=abs(fract(pos.y/5.+.5)-.5);"+
+    "float d=length(eye-pos);vec3 c=tint;"+
+    "vec2 q=pos.xz;float ripple=sin(q.x*.51+sin(q.y*.32))*sin(q.y*.38+q.x*.21);"+
+    "float grass=fract(sin(dot(floor(q*vec2(11.,5.)),vec2(12.9898,78.233)))*43758.545);"+
+    "c+=vec3(.105,.09,.038)*((grass-.5)*(1.-smoothstep(3.,65.,d))+ripple*.45*(1.-smoothstep(15.,180.,d)));"+
+    "if(pos.y<46.)c+=.046*sin(q.y*1.5+sin(q.x*.7));float b=abs(fract(pos.y/5.+.5)-.5);"+
     "if(show>0. && pos.y>46.) c=mix(c,vec3(.55,.23,.04),1.-smoothstep(.012,.025+min(.07,d*.00009),b));"+
-    "float fog=1.-exp(-.00125*d);gl_FragColor=vec4(mix(c,vec3(.81,.89,.88),fog),1.);}";
+    "float fog=1.-exp(-.00079*d);gl_FragColor=vec4(mix(c,vec3(.81,.89,.88),fog),1.);}";
   shader=new ShaderProgram(v,f);
   if(!shader.isCompiled())throw new IllegalStateException(shader.getLog());
  }

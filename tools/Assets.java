@@ -20,6 +20,15 @@ class Assets {
    }
    Files.writeString(out.resolve("uslon.txt"),grid);
   }
+  for(int n:new int[]{192,512}){
+   BufferedImage icon=new BufferedImage(n,n,BufferedImage.TYPE_INT_RGB);
+   Graphics2D pen=icon.createGraphics();
+   pen.setColor(new Color(0x122c31));pen.fillRect(0,0,n,n);
+   int a=n/5,b=n-a;
+   pen.setColor(Color.WHITE);pen.fillRect(a,a,b-a,b-a);
+   pen.setColor(new Color(0xff5925));pen.fillPolygon(new int[]{a,b,b},new int[]{b,b,a},3);
+   pen.dispose();ImageIO.write(icon,"png",Files.createDirectories(Path.of("target/site")).resolve("icon"+n+".png").toFile());
+  }
   BufferedImage image=new BufferedImage(1024,1024,BufferedImage.TYPE_INT_ARGB);
   Graphics2D g=image.createGraphics();
   g.setFont(new Font("SansSerif",Font.BOLD,36));
