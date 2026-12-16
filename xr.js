@@ -3,6 +3,7 @@
  const button=document.getElementById("enterXR"), note=document.getElementById("xrNote");
  const xr=navigator.xr;
  let supported=false, driver=null, session=null;
+ window.easyExitVR=()=>{if(session)session.end().catch(error);};
  function ready(){button.hidden=!(supported&&driver);}
  if(xr)xr.isSessionSupported("immersive-vr").then(v=>{supported=v;ready()}).catch(()=>{});
  window.easyXR=(gl,data,begin,eye,reset)=>{
@@ -44,21 +45,22 @@
      const h=frame.getViewerPose(space);
      if(h&&h.views.length===2){
       a[18]=last?(t-last)/1000:0;last=t;
-      a[0]=a[1]=a[2]=a[3]=a[19]=0;
+      a[0]=a[1]=a[2]=a[19]=0;
+      a[3]=s.visibilityState==="visible"?0:4;
       for(const src of s.inputSources){
        if(!src.gripSpace||src.handedness==="none")continue;
        const left=src.handedness==="left", grip=frame.getPose(src.gripSpace,space);
        if(grip){pose(a,left?4:11,grip.transform);a[3]|=left?1:2;}
        const pad=src.gamepad;
-       if(!pad||s.visibilityState==="visible-blurred")continue;
+       if(!pad||s.visibilityState!=="visible")continue;
        const hit=i=>pad.buttons[i]?.pressed;
        if(left){a[0]=-(pad.axes[3]||0);a[19]=pad.axes[2]||0;}
        else a[1]=pad.axes[2]||0;
        if(hit(4))a[2]|=left?4:1;
        if(hit(5))a[2]|=left?8:2;
        if(hit(1))a[2]|=left?32:16;
-       if(left&&hit(3))a[2]|=64;
-       if(rightTrigger(left,pad))a[2]|=128;
+       if(hit(3))a[2]|=left?64:256;
+       if(hit(0))a[2]|=left?512:128;
       }
       h.views.forEach((v,i)=>{
        const n=20+23*i;pose(a,n,v.transform);
@@ -80,5 +82,5 @@
    s.requestAnimationFrame(render);
   }catch(e){error(e);if(s)await s.end().catch(()=>{});else ready();}
  };
- function rightTrigger(left,pad){return !left&&pad.buttons[0]?.pressed;}
+
 })();
