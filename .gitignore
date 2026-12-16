@@ -3,3 +3,4 @@ target/
 *.iml
 *.p12
 *.jks
+assets/ui.*

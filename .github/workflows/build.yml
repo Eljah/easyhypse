@@ -1,0 +1,49 @@
+name: Build Easyhypse
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: easyhypse-pages
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - run: mvn -B -ntp -Pweb clean verify
+      - name: Package desktop for Web Start
+        run: |
+          rm -rf target/site/WEB-INF
+          cp target/easyhypse.jar target/site/
+          export PASS=$(openssl rand -hex 24)
+          keytool -genkeypair -alias easyhypse -keyalg RSA -keysize 3072 -validity 365 -keystore "$RUNNER_TEMP/sign.p12" -storepass:env PASS -dname "CN=Easyhypse, O=Eljah"
+          jarsigner -keystore "$RUNNER_TEMP/sign.p12" -storepass:env PASS target/site/easyhypse.jar easyhypse
+          jarsigner -verify target/site/easyhypse.jar
+          cd target/site && sha256sum easyhypse.jar > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Easyhypse
+          path: target/site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: target/site
+  publish:
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - id: deployment
+        uses: actions/deploy-pages@v4
