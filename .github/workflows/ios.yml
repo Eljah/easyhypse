@@ -17,17 +17,26 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.robovm/cache
+          key: ios-arm64-2.3.27-v1
       - name: Compile native game for iPhone and iPad
         run: |
           java tools/Assets.java
           cp -R src/main/java/org/easyhypse/game ios/src/main/java/org/easyhypse/
           cd ios
-          mvn -B -ntp package com.mobidevelop.robovm:robovm-maven-plugin:2.3.27:create-ipa
+          mvn -B -e -ntp package com.mobidevelop.robovm:robovm-maven-plugin:2.3.27:create-ipa
           ipa=$(find target -name '*.ipa' | head -1)
           cp "$ipa" ../Easyhypse-unsigned.ipa
           unzip -q ../Easyhypse-unsigned.ipa -d check
           file check/Payload/*.app/Easyhypse | grep arm64
           test -s check/Payload/*.app/uslon.txt
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: ~/.robovm/cache
+          key: ios-arm64-2.3.27-v1
       - uses: actions/upload-artifact@v4
         with:
           name: Easyhypse-iOS-unsigned

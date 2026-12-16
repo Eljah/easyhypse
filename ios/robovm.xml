@@ -1,7 +1,7 @@
 <config>
  <executableName>Easyhypse</executableName>
  <mainClass>org.easyhypse.IOSGame</mainClass>
- <os>ios</os>
+ <target>ios</target><os>ios</os>
  <iosInfoPList>Info.plist</iosInfoPList>
  <resources><resource><directory>../assets</directory></resource></resources>
  <forceLinkClasses><pattern>com.android.okhttp.**</pattern><pattern>org.apache.harmony.security.provider.cert.**</pattern></forceLinkClasses>
