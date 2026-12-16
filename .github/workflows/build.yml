@@ -36,10 +36,14 @@ jobs:
           ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
           ANDROID_PASS: ${{ secrets.ANDROID_PASS }}
         run: |
-          if [[ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" || ! -x "$ANDROID_HOME/build-tools/35.0.0/d8" ]]; then
-            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          if [[ ! -f "$ANDROID_HOME/platforms/android-36/android.jar" || ! -x "$ANDROID_HOME/build-tools/35.0.0/d8" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0"
           fi
           bash android/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Easyhypse-Play-Bundle
+          path: target/easyhypse.aab
       - name: Publish static distribution branch
         run: |
           git fetch origin gh-pages

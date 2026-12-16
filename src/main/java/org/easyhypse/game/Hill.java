@@ -8,9 +8,10 @@ import static org.easyhypse.game.Run.M;
 
 final class Hill {
  final float[][] h=new float[161][161];
+ final FloatArray ticks=new FloatArray();
  final FloatArray lines=new FloatArray();
  private final FloatArray vertices=new FloatArray();
- private Mesh mesh;
+ private Mesh mesh,strokes;
  private ShaderProgram shader;
  Hill(){
   String raw=Gdx.files.internal("uslon.txt").readString("UTF-8");
@@ -47,11 +48,14 @@ final class Hill {
  private Mesh make(FloatArray a){
   return new Mesh(true,a.size/6,0,new VertexAttribute(VertexAttributes.Usage.Position,3,"a_position"),new VertexAttribute(VertexAttributes.Usage.ColorUnpacked,3,"a_color")).setVertices(a.items,0,a.size);
  }
- void draw(PerspectiveCamera cam,boolean show){
+ void draw(PerspectiveCamera cam,boolean show,boolean marks){
   shader.bind();shader.setUniformMatrix("vp",cam.combined);shader.setUniformf("eye",cam.position);
   shader.setUniformf("show",show?1:0);mesh.render(shader,GL20.GL_TRIANGLES);
+  if(show&&marks&&strokes!=null){
+   shader.setUniformf("show",0);strokes.render(shader,GL20.GL_TRIANGLES);
+  }
  }
- void dispose(){mesh.dispose();shader.dispose();}
+ void dispose(){mesh.dispose();if(strokes!=null)strokes.dispose();shader.dispose();}
  float at(int x,int z){return h[Math.max(0,Math.min(160,z+40))][Math.max(0,Math.min(160,x+40))];}
  float height(float x,float z){
   int i=(int)Math.floor(x),j=(int)Math.floor(z);
@@ -72,8 +76,48 @@ final class Hill {
  // As in windmodel SRTMVisualizer9: march the four edges and interpolate crossings.
  // Use the centre height to disambiguate saddles. Store segments once in map units.
  void select(Run run){
-  lines.clear();
+  lines.clear();ticks.clear();
   for(int z=0;z<80;z++)for(int x=0;x<80;x++)contour(run.east+x,run.south+z);
+  // Spread marks across the map. Project each midpoint onto the mesh contour,
+  // then follow its downhill normal, rejecting crests and crowded slopes.
+  boolean[][] occupied=new boolean[81][81];
+  for(int i=0;i<lines.size;i+=5){
+   float x=(lines.get(i)+lines.get(i+2))*.5f,z=(lines.get(i+1)+lines.get(i+3))*.5f;
+   int a=Math.round(x-run.east),b=Math.round(z-run.south);
+   if(a<2||a>78||b<2||b>78||occupied[a][b])continue;
+   float dx=lines.get(i+3)-lines.get(i+1),dz=lines.get(i)-lines.get(i+2);
+   float norm=(float)Math.sqrt(dx*dx+dz*dz);
+   if(norm<.45f)continue;
+   dx/=norm;dz/=norm;
+   float slope=height(x-dx*.5f,z-dz*.5f)-height(x+dx*.5f,z+dz*.5f);
+   if(Math.abs(slope)<.18f)continue;
+   if(slope<0){dx=-dx;dz=-dz;slope=-slope;}
+   float offset=(height(x,z)-lines.get(i+4))/slope;
+   if(Math.abs(offset)>.17f)continue;
+   x+=offset*dx;z+=offset*dz;
+   float len=Math.min(1.15f,3.6f/slope);
+   float drop=height(x,z)-height(x+len*dx,z+len*dz);
+   if(drop<.15f||drop>4.5f||height(x+dx*.25f,z+dz*.25f)>=height(x,z))continue;
+   ticks.add(x-run.east,z-run.south,dx*len,dz*len);
+   for(int u=Math.max(0,a-6);u<=Math.min(80,a+6);u++)
+    for(int v=Math.max(0,b-6);v<=Math.min(80,b+6);v++)
+     if((u-a)*(u-a)+(v-b)*(v-b)<36)occupied[u][v]=true;
+  }
+  if(strokes!=null){strokes.dispose();strokes=null;}
+  vertices.clear();
+  for(int i=0;i<ticks.size;i+=4){
+   float x=ticks.get(i)+run.east,z=ticks.get(i+1)+run.south;
+   float a=ticks.get(i+2),b=ticks.get(i+3);
+   for(int k=0;k<12;k++){
+    for(int corner:new int[]{0,1,2,2,1,3}){
+     float u=(k+corner/2)/12f,v=(corner%2==0?-.045f:.045f);
+     float xx=x+u*a-v*b,zz=z+u*b+v*a;
+     vertex(xx*M,height(xx,zz)+.085f,zz*M,.42f,.18f,.05f);
+    }
+   }
+  }
+  if(vertices.size>0)strokes=make(vertices);
+  vertices.clear();
   for(int i=0;i<lines.size;i+=5)for(int j=0;j<4;j++)
    lines.items[i+j]-=(j%2==0?run.east:run.south);
  }

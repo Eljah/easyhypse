@@ -38,4 +38,17 @@ public class RunTest {
    }
   }
  }
+ @Test public void localResults(){
+  org.easyhypse.game.History history=new org.easyhypse.game.History();
+  Run r=new Run(15);
+  history.finish(r);assertEquals(0,history.size());
+  for(int i=0;i<25;i++){
+   r.aids=i%2;r.reset();r.next=8;r.time=100+i;history.finish(r);
+  }
+  String stored=history.encode();
+  history.clear();assertEquals("",history.encode());
+  history.load("error|bad:100|"+stored);
+  assertEquals(20,history.size());assertEquals(124,history.time(0));assertEquals(105,history.time(19));
+  assertEquals(700,history.points(0));assertEquals(0,history.points(1));
+ }
 }

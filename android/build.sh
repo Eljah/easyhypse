@@ -3,7 +3,7 @@ set -euo pipefail
 root=$PWD
 sdk=${ANDROID_HOME:?Set ANDROID_HOME}
 bt=$sdk/build-tools/35.0.0
-api=$sdk/platforms/android-35/android.jar
+api=$sdk/platforms/android-36/android.jar
 v=1.13.1
 central=https://repo.maven.apache.org/maven2/com/badlogicgames/gdx
 out=$root/target/site
@@ -52,3 +52,20 @@ grep -E '^(package:|native-code:|launchable-activity:)' badging
 grep -q "launchable-activity: name='org.easyhypse.AndroidGame'" badging
 cd "$out"
 sha256sum easyhypse.apk >>SHA256SUMS
+
+# Build an upload bundle separately from the direct download APK.
+cd "$root/target/android"
+"$bt/aapt2" link --proto-format -I "$api" -A "$root/assets" --manifest "$root/android/AndroidManifest.xml" --version-code "${GITHUB_RUN_NUMBER:-1}" -o proto.zip res.zip
+unzip -qo proto.zip -d base
+mkdir -p base/manifest
+mv base/AndroidManifest.xml base/manifest/
+cp -r lib dex base/
+(cd base && zip -qr ../base.zip .)
+curl -fsSL --retry 3 https://github.com/google/bundletool/releases/download/1.18.2/bundletool-all-1.18.2.jar -o bundletool.jar
+echo '378b5434cd1378bef6b2bc527b8c7f0ff2584b273830335bce54d6d0813c8584  bundletool.jar' | sha256sum -c -
+java -jar bundletool.jar build-bundle --modules=base.zip --output=../easyhypse.aab --overwrite
+java -jar bundletool.jar validate --bundle=../easyhypse.aab
+if [[ -n "${ANDROID_KEYSTORE_B64:-}" ]]; then
+ jarsigner -keystore sign.p12 -storepass:env ANDROID_PASS ../easyhypse.aab easyhypse
+ jarsigner -verify ../easyhypse.aab
+fi
