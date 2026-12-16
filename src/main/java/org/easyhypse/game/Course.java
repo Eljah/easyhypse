@@ -14,19 +14,19 @@ import static org.easyhypse.game.Run.M;
 import static org.easyhypse.game.Run.CAMERA;
 
 public class Course extends ApplicationAdapter {
- private final Run run=new Run();
+ final Run run=new Run();
  private final int[] X=run.X,Z=run.Z;
- private Hill hill;
+ Hill hill;
  protected int lang;
  private Preferences preferences;
- private boolean compass,marks,confirm,storageError;
+ boolean compass,marks,confirm,storageError;
  private int panel,page;
  private Texture projection;
- private float warning;
+ float warning;
  private final Vector3 tag=new Vector3();
  private final float[] tagX=new float[8],tagY=new float[8];
  private final boolean[] visible=new boolean[8];
- private final History history=new History();
+ final History history=new History();
  private com.badlogic.gdx.files.FileHandle results(){
   return Gdx.app.getType()==Application.ApplicationType.Desktop?
    Gdx.files.external(".easyhypse/results.txt"):Gdx.files.local("results.txt");
@@ -35,17 +35,17 @@ public class Course extends ApplicationAdapter {
  protected void writeHistory(String value){
   if(value.isEmpty())results().delete();else results().writeString(value,false,"UTF-8");
  }
- private void save(){
+ void save(){
   try{String data=history.encode();writeHistory(data);storageError=!data.equals(readHistory());}
   catch(RuntimeException e){storageError=true;}
  }
  private boolean mobile(){return Gdx.app.getType()==Application.ApplicationType.Android||Gdx.app.getType()==Application.ApplicationType.iOS;}
  private float stickX(){return mobile()?left+side-51:66;}
  private float stickY(){return mobile()?bottom+50:vy+68;}
- private void tool(int i){
+ void tool(int i){
   if(i==0)preferences.putBoolean("compass",compass=!compass).flush();
   if(i==1)preferences.putBoolean("marks",marks=!marks).flush();
-  if(i>=2){panel=panel==i?0:i;page=0;confirm=false;pause();}
+  if(i>=2){panel=panel==i?0:i;page=0;confirm=false;releaseControls();}
  }
  private void panelTap(float x,float y){
   float dx=x-W/2,dy=y-(H+44)/2;
@@ -66,8 +66,8 @@ public class Course extends ApplicationAdapter {
   }
  }
 
- private String tr(String ru,String tt,String en){return lang==0?ru:lang==1?tt:en;}
- private void language(){
+ String tr(String ru,String tt,String en){return lang==0?ru:lang==1?tt:en;}
+ void language(){
   lang=(lang+1)%3;
   preferences.putInteger("language",lang).flush();
   title(tr("Верхний Услон","Югары Ослан","Upper Uslon"));
@@ -75,16 +75,16 @@ public class Course extends ApplicationAdapter {
  protected void title(String area){Gdx.graphics.setTitle("Easyhypse · "+area);}
  private boolean web(){return Gdx.app.getType()==Application.ApplicationType.WebGL;}
 
- private ShapeRenderer s;
- private SpriteBatch batch;
+ ShapeRenderer s;
+ SpriteBatch batch;
  private BitmapFont font;
  private final GlyphLayout glyph=new GlyphLayout();
- private final PerspectiveCamera cam=new PerspectiveCamera();
- private final Matrix4 ortho=new Matrix4();
- private final Color dark=c("122c31"),paper=c("fffbeb"),ink=c("253635"),mud=c("bc7740"),bold=c("934c21"),
+ final PerspectiveCamera cam=new PerspectiveCamera();
+ final Matrix4 ortho=new Matrix4();
+ final Color dark=c("122c31"),paper=c("fffbeb"),ink=c("253635"),mud=c("bc7740"),bold=c("934c21"),
   course=c("b21673"),white=c("ffffff"),teal=c("087b70"),mint=c("a4ead3"),orange=c("ff5925"),nav=c("25454a"),
   sky=c("58ade0"),mist=c("d6edeb"),blue=c("00759a"),glass=c("142f36ca");
- private float W,H,scale,bar,left,bottom,side,vw,vh,vy,zoom=14,pitch=0,orbit,flash;
+ float W,H,scale,bar,left,bottom,side,vw,vh,vy,zoom=14,pitch=0,orbit,flash;
  private boolean tall;
  private int stick=-1,look=-1;
  private float ox,oy,move,turn,lx,ly;
@@ -145,9 +145,10 @@ public class Course extends ApplicationAdapter {
   });
  }
  private void release(int p){if(stick==p){stick=-1;turn=move=0;}if(look==p)look=-1;}
- public void pause(){release(stick);release(look);}
+ public void pause(){releaseControls();}
+ private void releaseControls(){release(stick);release(look);}
  void aid(int i){run.toggle(1<<i);pitch=orbit=0;}
- void restart(){run.reset();hill.select(run);pitch=orbit=flash=warning=0;pause();}
+ void restart(){run.reset();hill.select(run);pitch=orbit=flash=warning=0;releaseControls();}
  boolean external(){return (run.aids&CAMERA)!=0;}
  void change(float d){if(external())zoom=MathUtils.clamp(zoom+d,5,185);}
  public void resize(int width,int height){
@@ -163,13 +164,22 @@ public class Course extends ApplicationAdapter {
  private int key(int a,int b){return Gdx.input.isKeyPressed(a)||Gdx.input.isKeyPressed(b)?1:0;}
  public void render(){
   float dt=Gdx.graphics.getDeltaTime();
+  advance(dt);
+  flat();
+ }
+ void advance(float dt){
   int old=run.next,before=run.penalties;
   if(panel==0||run.time>0)run.step(dt,panel!=0?0:MathUtils.clamp(move+key(UP,Input.Keys.W)-key(DOWN,S),-1,1),panel!=0?0:MathUtils.clamp(turn+key(RIGHT,D)-key(LEFT,A),-1,1));
   change((key(MINUS,Q)-key(EQUALS,E))*dt*60);
+  events(dt,old,before);
+ }
+ void events(float dt,int old,int before){
   if(before!=run.penalties)warning=2.5f;else warning-=dt;
   if(old!=run.next)warning=0;
   if(old!=run.next&&run.finished()){history.finish(run);save();}
   if(old!=run.next)flash=1.8f;else flash-=dt;
+ }
+ void flat(){
   Gdx.gl.glClearColor(.08f,.18f,.2f,1);
   Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT|GL20.GL_DEPTH_BUFFER_BIT);
   paint();s.rect(0,vy,vw,vh,mist,mist,sky,sky);

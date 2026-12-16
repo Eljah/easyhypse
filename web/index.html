@@ -7,11 +7,19 @@ nav{position:fixed;z-index:50;left:34%;top:min(4.225vh,3.26vw);transform:transla
 nav a{display:block;color:#b9ffea;text-decoration:none;border:1px solid #73b1a6;padding:.45em .68em;border-radius:.5em;background:#19434a;white-space:nowrap;touch-action:manipulation}
 nav a:hover,nav a:focus{background:#287165;color:white}
 @media(max-aspect-ratio:999/1000){nav{left:56.8%;top:22.56vw;font-size:3.02vw;gap:.36em}nav a{padding:.52em .48em}}
+#quest{position:fixed;z-index:51;left:26%;top:min(11.7vh,9vw);transform:translate(-50%,-50%);display:flex;gap:5px}
+#quest a,#quest button,#xrNote{font:bold clamp(11px,1.65vh,17px) system-ui;background:#123338ed;border:1px solid #8ae0c7;color:#fff;padding:.55em .74em;border-radius:.5em;text-decoration:none;cursor:pointer}
+#quest button{background:#a4ead3;color:#123338}
+#xrNote{position:fixed;z-index:52;top:15%;left:20%}
+@media(max-aspect-ratio:999/1000){#quest{left:50%;top:32vw}#quest a,#quest button{font-size:11px;padding:4px 8px}}
 </style>
 <body><nav><a href="easyhypse.apk" download>↓ APK</a><a href="easyhypse.jnlp" download>↓ JNLP</a></nav>
+<div id="quest"><button hidden id="enterXR">VR</button><a href="easyhypse-quest.apk" download>↓ Quest APK</a></div>
+<div hidden id="xrNote"></div><script src="xr.js"></script>
 <div id="load"><b>EASYHYPSE</b><p></p></div><script>
 function localize(n){
  document.documentElement.lang=['ru','tt','en'][n];
+ document.getElementById('enterXR').textContent=['Войти в VR','VR режимына керү','Enter VR'][n];
  const load=document.querySelector('#load p');
  if(load)load.textContent=['Верхний Услон · Загружаем рельеф…','Югары Ослан · Рельеф йөкләнә…','Upper Uslon · Loading terrain…'][n];
  document.querySelectorAll('nav a').forEach((a,i)=>a.title=[['Скачать для Android','Скачать для OpenWebStart'],['Android өчен йөкләү','OpenWebStart өчен йөкләү'],['Download for Android','Download for OpenWebStart']][n][i]);

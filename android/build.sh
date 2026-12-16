@@ -69,3 +69,6 @@ if [[ -n "${ANDROID_KEYSTORE_B64:-}" ]]; then
  jarsigner -keystore sign.p12 -storepass:env ANDROID_PASS ../easyhypse.aab easyhypse
  jarsigner -verify ../easyhypse.aab
 fi
+
+cd "$root"
+bash quest/build.sh
