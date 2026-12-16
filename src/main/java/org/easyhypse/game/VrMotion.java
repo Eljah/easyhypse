@@ -8,6 +8,10 @@ public final class VrMotion {
  private boolean initialized,rising;
  private int cycles;
 
+ /** Clockwise angle from the controller index to geographic north on the course. */
+ public static float northAngle(float bodyYaw,float gripHeading){
+  return -bodyYaw-gripHeading;
+ }
  public static float heading(float qx,float qy,float qz,float qw,float fallback){
   float x=-2*(qx*qz+qw*qy),z=1-2*(qx*qx+qy*qy);
   return x*x+z*z<.04f?fallback:(float)Math.atan2(x,z);

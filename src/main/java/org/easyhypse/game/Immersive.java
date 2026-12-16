@@ -19,7 +19,7 @@ public class Immersive extends Course {
  private boolean anchored,turned;
  private final VrMotion motion=new VrMotion();
  private boolean steps=true,help,mini,exiting,jogging;
- private float exitHeld,look,tableYaw,notice;
+ private float exitHeld,look,tableYaw,notice,gripHeading;
  private int buttons;
  private static final int RIGHT_CLICK=256,GUIDE=512;
  protected void exitVR(){Gdx.app.exit();}
@@ -46,6 +46,10 @@ public class Immersive extends Course {
   head.set((a[20]+a[43])*.5f,(a[21]+a[44])*.5f,(a[22]+a[45])*.5f);
   boolean active=((int)a[3]&4)==0;
   look=VrMotion.heading(a[23],a[24],a[25],a[26],look);
+  // Resolve the right grip once for both eyes. Keep the last azimuth
+  // while the forward axis is too close to vertical to define one.
+  if(((int)a[3]&2)!=0)
+   gripHeading=VrMotion.heading(a[14],a[15],a[16],a[17],gripHeading);
   int now=active?(int)a[2]:0,press=now&~buttons;
   notice-=dt;
   if(!active){exitHeld=held=0;buttons=0;motion.reset();}
@@ -262,17 +266,26 @@ public class Immersive extends Course {
   label(key,-187,213-i*36,19,mint);label(action,18,213-i*36,18,white);
  }
  private void dial(){
-  instrument(11,.06f,.00084f);
-  float a=-(yaw+look);
+  // Level compass at the grip. Local +Y on the dial follows grip forward.
+  // Body yaw maps tracking space to the course, including snap turns.
+  hand.set(pv).translate(frameData[11],frameData[12]+.04f,frameData[13])
+    .rotate(Vector3.Y,-gripHeading*DEG).rotate(Vector3.X,-90).scale(.00098f,.00098f,.00098f);
+  float a=VrMotion.northAngle(yaw,gripHeading);
   shapes(hand);s.setColor(dark);s.circle(0,0,76,48);ring(mint,0,0,72,2);
   for(int i=0;i<32;i++){
    float u=a+i*MathUtils.PI2/32,x=MathUtils.sin(u),y=MathUtils.cos(u);
    s.rectLine(x*64,y*64,x*69,y*69,i%4==0?3:1);
   }
+  // Fixed index at the leading edge of the housing.
+  s.setColor(mint);s.triangle(0,70,-7,83,7,83);
   float x=MathUtils.sin(a),y=MathUtils.cos(a);
   s.setColor(orange);s.triangle(x*51,y*51,-8*y,8*x,8*y,-8*x);
   s.setColor(white);s.triangle(-x*51,-y*51,-8*y,8*x,8*y,-8*x);s.end();
   text(hand);label("N",x*59,y*59,15,white);
-  label(((Math.round(-a*DEG)%360+360)%360)+"°",0,-89,21,white);batch.end();
+  batch.end();
+  // Only the numeric readout faces the reader, below the physical dial.
+  instrument(11,.04f,.00084f);hand.translate(0,-120,0);
+  shapes(hand);rect(dark,-38,-16,76,32);s.end();
+  text(hand);label(((Math.round(-a*DEG)%360+360)%360)+"°",0,0,21,white);batch.end();
  }
 }

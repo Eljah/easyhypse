@@ -46,4 +46,19 @@ public class VrMotionTest {
   assertEquals(-Math.PI/2,VrMotion.heading(0,h,0,h,0),.001);
   assertEquals(.7,VrMotion.heading(h,0,0,h,.7f),.001);
  }
+ @Test public void northStaysFixedWhenWristTurns(){
+  for(int body=-180;body<=180;body+=30)for(int wrist=-180;wrist<=180;wrist+=15){
+   float yaw=(float)Math.toRadians(body),half=(float)Math.toRadians(wrist)*.5f;
+   float hand=VrMotion.heading(0,-(float)Math.sin(half),0,(float)Math.cos(half),0);
+   float needle=VrMotion.northAngle(yaw,hand);
+   assertEquals(0,Math.sin(needle+hand+yaw),.00001);
+   assertEquals(1,Math.cos(needle+hand+yaw),.00001);
+  }
+ }
+ @Test public void eastFacingGripPointsNorthToLeft(){
+  float h=(float)Math.sqrt(.5);
+  float east=VrMotion.heading(0,-h,0,h,0);
+  assertEquals(-Math.PI/2,VrMotion.northAngle(0,east),.001);
+  assertEquals(0,VrMotion.northAngle(-east,east),.001);
+ }
 }
