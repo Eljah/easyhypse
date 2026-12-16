@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<jnlp spec="1.0+" codebase="https://eljah.github.io/easyhypse/" href="easyhypse.jnlp">
- <information><title>Easyhypse</title><vendor>Eljah</vendor><homepage href="https://eljah.github.io/easyhypse/"/><description>Uslon orienteering</description><offline-allowed/></information>
- <security><all-permissions/></security>
- <resources><j2se version="17+" max-heap-size="768m"/><jar href="easyhypse.jar" main="true"/></resources>
- <application-desc main-class="org.easyhypse.desktop.Desktop"/>
-</jnlp>
