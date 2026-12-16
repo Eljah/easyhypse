@@ -9,13 +9,25 @@ import com.badlogic.gdx.graphics.glutils.HdpiUtils;
 import static com.badlogic.gdx.Input.Keys.*;
 import static org.easyhypse.game.Run.*;
 import static org.easyhypse.game.Run.M;
-import static org.easyhypse.game.Run.X;
-import static org.easyhypse.game.Run.Z;
+
+
 import static org.easyhypse.game.Run.CAMERA;
 
 public class Course extends ApplicationAdapter {
  private final Run run=new Run();
+ private final int[] X=run.X,Z=run.Z;
  private Hill hill;
+ protected int lang;
+ private Preferences preferences;
+ private String tr(String ru,String tt,String en){return lang==0?ru:lang==1?tt:en;}
+ private void language(){
+  lang=(lang+1)%3;
+  preferences.putInteger("language",lang).flush();
+  title(tr("Верхний Услон","Югары Ослан","Upper Uslon"));
+ }
+ protected void title(String area){Gdx.graphics.setTitle("Easyhypse · "+area);}
+ private boolean web(){return Gdx.app.getType()==Application.ApplicationType.WebGL;}
+
  private ShapeRenderer s;
  private SpriteBatch batch;
  private BitmapFont font;
@@ -31,12 +43,16 @@ public class Course extends ApplicationAdapter {
  private float ox,oy,move,turn,lx,ly;
  private static Color c(String hex){return Color.valueOf(hex);}
  public void create(){
-  hill=new Hill();s=new ShapeRenderer(60000);batch=new SpriteBatch();
+  preferences=Gdx.app.getPreferences("easyhypse");
+  lang=preferences.getInteger("language",0);
+  title(tr("Верхний Услон","Югары Ослан","Upper Uslon"));
+  hill=new Hill();hill.select(run);s=new ShapeRenderer(60000);batch=new SpriteBatch();
   font=new BitmapFont(Gdx.files.internal("ui.fnt"));
   font.getRegion().getTexture().setFilter(Texture.TextureFilter.Linear,Texture.TextureFilter.Linear);
   font.setUseIntegerPositions(false);
   Gdx.input.setInputProcessor(new InputAdapter(){
    public boolean keyDown(int k){
+    if(k==L)language();
     if(k==R)restart();
     if(k>=NUM_1&&k<=NUM_3)aid(k-NUM_1);
     return false;
@@ -44,6 +60,7 @@ public class Course extends ApplicationAdapter {
    public boolean scrolled(float x,float y){change(y*5);return true;}
    public boolean touchDown(int x,int y,int p,int b){
     float a=x/scale,f=H-y/scale;
+    if(f>H-bar&&a<150){language();return true;}
     if(f<bar){int i=(int)(a*4/W);if(i<3)aid(i);else restart();return true;}
     if(f<vy||f>vy+vh||a>vw)return false;
     if(external()&&a>vw-54&&f>vy+vh-138){change(f>vy+vh-90?-8:8);return true;}
@@ -70,7 +87,7 @@ public class Course extends ApplicationAdapter {
  private void release(int p){if(stick==p){stick=-1;turn=move=0;}if(look==p)look=-1;}
  public void pause(){release(stick);release(look);}
  void aid(int i){run.toggle(1<<i);pitch=orbit=0;}
- void restart(){run.reset();pitch=orbit=flash=0;pause();}
+ void restart(){run.reset();hill.select(run);pitch=orbit=flash=0;pause();}
  boolean external(){return (run.aids&CAMERA)!=0;}
  void change(float d){if(external())zoom=MathUtils.clamp(zoom+d,5,185);}
  public void resize(int width,int height){
@@ -132,7 +149,7 @@ public class Course extends ApplicationAdapter {
  }
  void world(){
   HdpiUtils.glViewport(0,Math.round(vy*scale),Math.round(vw*scale),Math.round(vh*scale));
-  float x=run.x*M,z=run.z*M,y=hill.height(run.x,run.z);
+  float x=(run.x+run.east)*M,z=(run.z+run.south)*M,y=hill.height(x/M,z/M);
   float dx=MathUtils.sin(run.yaw+orbit),dz=-MathUtils.cos(run.yaw+orbit);
   cam.viewportWidth=vw;cam.viewportHeight=vh;cam.fieldOfView=63;cam.near=.09f;cam.far=5000;
   cam.up.set(0,1,0);
@@ -149,7 +166,7 @@ public class Course extends ApplicationAdapter {
   Gdx.gl.glEnable(GL20.GL_DEPTH_TEST);
   hill.draw(cam,(run.aids&LINES)!=0);
   s.setProjectionMatrix(cam.combined);s.begin(ShapeRenderer.ShapeType.Filled);
-  for(int i=1;i<X.length;i++)flag(X[i]*M,hill.height(X[i],Z[i]),Z[i]*M,i<run.next);
+  for(int i=1;i<X.length;i++)flag((X[i]+run.east)*M,hill.height(X[i]+run.east,Z[i]+run.south),(Z[i]+run.south)*M,i<run.next);
   if(external())runner(x,y,z);
   s.end();Gdx.gl.glDisable(GL20.GL_DEPTH_TEST);
   HdpiUtils.glViewport(0,0,Gdx.graphics.getWidth(),Gdx.graphics.getHeight());
@@ -216,7 +233,7 @@ public class Course extends ApplicationAdapter {
    }else{
     s.setColor(course);
     for(int k=0;k<3;k++){
-     float a=k*MathUtils.PI2/3,b=a+MathUtils.PI2/3;
+     float a=k*MathUtils.PI2/3+MathUtils.atan2(X[1]-X[0],Z[0]-Z[1]),b=a+MathUtils.PI2/3;
      s.rectLine(x+r*MathUtils.sin(a),y+r*MathUtils.cos(a),x+r*MathUtils.sin(b),y+r*MathUtils.cos(b),2.5f);
     }
    }
@@ -231,7 +248,7 @@ public class Course extends ApplicationAdapter {
   rect(paper,left+4,bottom+3,150,30);
   rect(ink,left+12,bottom+10,side*100/(80*M),3);
  }
- String[] buttons={"Позиция","Изогипсы","Камера","Заново"};
+ String[][] buttons={{"Позиция","Изогипсы","Камера","Заново"},{"Урыным","Горизонталь","Камера","Яңадан"},{"Position","Contours","Camera","New round"}};
  void hud(){
   rect(dark,0,H-bar,W,bar);rect(dark,0,0,W,bar);
   for(int i=0;i<4;i++){
@@ -258,25 +275,26 @@ public class Course extends ApplicationAdapter {
  String pad(int x){return x<10?"0"+x:""+x;}
  void labels(){
   float t=H-30;
-  label("EASYHYPSE",tall?92:114,t,tall?15:21,white);
-  if(!tall)label("ВЕРХНИЙ УСЛОН",W*.34f,t,15,mint);
-  label(run.eligible()?run.points()+" очков":run.aids==0?"Нажми заново":"Тренировка",W*(tall?.49f:.59f),t,tall?12:17,run.eligible()?white:mint);
-  label("КП "+(run.next-1)+"/7",W*(tall?.71f:.78f),t,tall?13:17,white);
+  label("EASYHYPSE",tall?90:96,t+9,tall?14:16,white);
+  label(tr("RU   /   TT   EN","TT   /   EN   RU","EN   /   RU   TT"),tall?90:96,t-11,12,mint);
+  if(!tall&&!web())label(tr("ВЕРХНИЙ УСЛОН","ЮГАРЫ ОСЛАН","UPPER USLON"),W*.34f,t,15,mint);
+  label(run.eligible()?run.points()+tr(" очков"," очко"," pts"):run.aids==0?tr("Нажми заново","Яңадан башла","Restart now"):tr("Тренировка","Күнегү","Training"),W*(tall?.49f:.59f),t,tall?11:17,run.eligible()?white:mint);
+  label(tr("КП ","КП ","CP ")+(run.next-1)+"/7",W*(tall?.71f:.78f),t,tall?13:17,white);
   label(pad((int)run.time/60)+":"+pad((int)run.time%60),W-(tall?39:57),t,tall?16:23,white);
-  for(int i=0;i<4;i++)label((tall?"":(i==3?"R   ":i+1+"   "))+buttons[i],(i+.5f)*W/4,30,tall?13:17,(run.aids&(1<<i))!=0?ink:white);
+  for(int i=0;i<4;i++)label((tall?"":(i==3?"R   ":i+1+"   "))+buttons[lang][i],(i+.5f)*W/4,30,tall?12:17,(run.aids&(1<<i))!=0?ink:white);
   for(int i=1;i<X.length;i++)label(""+i,mx(X[i])+side*.023f+9,my(Z[i])+side*.023f+7,17,i<run.next?teal:course);
-  label("С",left+20,bottom+side-15,14,ink);
-  label("100 м",left+32,bottom+22,12,ink);
-  label("Сечение 5 м",left+109,bottom+19,12,ink);
-  label(run.finished()?"ФИНИШ":"ЦЕЛЬ   КП "+run.next,82,vy+vh-28,15,white);
+  label(tr("С","Т","N"),left+20,bottom+side-15,14,ink);
+  label(tr("100 м","100 м","100 m"),left+32,bottom+22,12,ink);
+  label(tr("Сечение 5 м","Адым 5 м","Interval 5 m"),left+109,bottom+19,12,ink);
+  label(run.finished()?tr("ФИНИШ","ФИНИШ","FINISH"):tr("ЦЕЛЬ   КП ","МАКСАТ   КП ","NEXT   CP ")+run.next,82,vy+vh-28,15,white);
   int deg=((Math.round(run.yaw*MathUtils.radiansToDegrees)%360)+360)%360;
   label(deg+"°",vw-55,vy+vh-28,16,white);
   if(external()){label("+",vw-33,vy+vh-70,24,white);label("−",vw-33,vy+vh-115,24,white);}
-  if(flash>0||run.finished())label(run.finished()?(run.canSubmit()?"Финиш · "+run.points()+" очков":"Финиш · тренировка"):"КП "+(run.next-1)+" взят",vw/2,vy+vh*.6f,17,mint);
+  if(flash>0||run.finished())label(run.finished()?(run.canSubmit()?tr("Финиш · 700 очков","Финиш · 700 очко","Finish · 700 pts"):tr("Финиш · тренировка","Финиш · күнегү","Finish · training")):tr("КП ","КП ","CP ")+(run.next-1)+tr(" взят"," табылды"," reached"),vw/2,vy+vh*.6f,17,mint);
   if(run.time==0){
-   label("Стрелки или джойстик",vw-112,vy+64,13,white);
-   label(run.eligible()?"КП · 100 очков · радиус 10 м":"Зачёт · отключите всё и заново",vw-112,vy+28,11,white);
-   label("Обзор · потяните экран",vw-112,vy+46,12,mint);
+   label(tr("Стрелки или джойстик","Уклар яки джойстик","Arrows or joystick"),vw-112,vy+64,13,white);
+   label(run.eligible()?tr("КП · 100 очков · радиус 10 м","КП · 100 очко · радиус 10 м","100 pts per CP · radius 10 m"):tr("Зачёт · отключите всё и заново","Барысын сүндереп яңадан башла","Scoring: all aids off, then restart"),vw-112,vy+28,11,white);
+   label(tr("Обзор · потяните экран","Карау өчен экранны сөйрәгез","Drag to look around"),vw-112,vy+46,12,mint);
   }
  }
  public void dispose(){batch.dispose();font.dispose();hill.dispose();s.dispose();}

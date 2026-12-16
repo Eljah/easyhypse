@@ -18,11 +18,11 @@ final class Hill {
   for(int z=-40;z<120;z++)for(int x=-40;x<120;x++){
    point(x,z);point(x+1,z);point(x,z+1);
    point(x+1,z);point(x+1,z+1);point(x,z+1);
-   if(x>=0&&z>=0&&x<80&&z<80)contour(x,z);
+
   }
   Random r=new Random(415);
   for(int i=0;i<22000;i++){
-   float x=r.nextFloat()*80,z=r.nextFloat()*80,y=height(x,z);
+   float x=r.nextFloat()*118-30,z=r.nextFloat()*103+11,y=height(x,z);
    if(y<50)continue;
    float w=.22f+r.nextFloat()*.43f;
    for(int j=-1;j<=1;j++){
@@ -71,6 +71,12 @@ final class Hill {
  }
  // As in windmodel SRTMVisualizer9: march the four edges and interpolate crossings.
  // Use the centre height to disambiguate saddles. Store segments once in map units.
+ void select(Run run){
+  lines.clear();
+  for(int z=0;z<80;z++)for(int x=0;x<80;x++)contour(run.east+x,run.south+z);
+  for(int i=0;i<lines.size;i+=5)for(int j=0;j<4;j++)
+   lines.items[i+j]-=(j%2==0?run.east:run.south);
+ }
  void contour(int x,int z){
   float[] y={at(x,z),at(x+1,z),at(x+1,z+1),at(x,z+1)};
   int[] u={0,1,1,0},v={0,0,1,1};

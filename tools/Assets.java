@@ -37,7 +37,7 @@ class Assets {
   String abc="";
   for(char c=32;c<127;c++)abc+=c;
   for(char c='А';c<='я';c++)abc+=c;
-  abc+="ёЁ°·×−";
+  abc+="ёЁәӘөӨүҮҗҖңҢһҺ°·×−";
   StringBuilder b=new StringBuilder("info face=\"Sans\" size=36 padding=0,0,0,0 spacing=1,1\ncommon lineHeight=46 base=36 scaleW=1024 scaleH=1024 pages=1 packed=0\npage id=0 file=\"ui.png\"\nchars count="+abc.length()+"\n");
   for(int k=0;k<abc.length();k++){
    char c=abc.charAt(k);int x=k%18*56,y=k/18*52;

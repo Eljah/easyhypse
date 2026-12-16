@@ -30,6 +30,15 @@ jobs:
         run: |
           cd "$RUNNER_TEMP"
           LIBGL_ALWAYS_SOFTWARE=1 timeout 60 xvfb-run -a java -Deasyhypse.smoke=true -jar "$GITHUB_WORKSPACE/target/site/easyhypse.jar"
+      - name: Native Android package
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_PASS: ${{ secrets.ANDROID_PASS }}
+        run: |
+          if [[ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" || ! -x "$ANDROID_HOME/build-tools/35.0.0/d8" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          fi
+          bash android/build.sh
       - name: Publish static distribution branch
         run: |
           git fetch origin gh-pages
@@ -39,6 +48,7 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git rm -r --ignore-unmatch assets game
           cp -r "$GITHUB_WORKSPACE"/target/site/. .
+          printf '{"commit":"%s"}\n' "$GITHUB_SHA" >build.json
           touch .nojekyll
           git add .
           git commit -m "Publish Easyhypse from $GITHUB_SHA"

@@ -4,7 +4,7 @@ self.addEventListener("install",e=>e.waitUntil(self.skipWaiting()));
 self.addEventListener("activate",e=>e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch",e=>{
  const u=new URL(e.request.url);
- if(!u.href.startsWith(self.registration.scope)||e.request.method!=="GET"||/\.(jar|jnlp)$/.test(u.pathname))return;
+ if(!u.href.startsWith(self.registration.scope)||e.request.method!=="GET"||/\.(jar|jnlp|apk)$/.test(u.pathname))return;
  e.respondWith((async()=>{
   const c=await caches.open(cacheName);
   try{

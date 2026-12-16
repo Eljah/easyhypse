@@ -1,3 +1,24 @@
-<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="icon192.png"><meta name="theme-color" content="#122c31"><title>Easyhypse · Верхний Услон</title>
-<style>html,body{margin:0;background:#122c31;color:white;overflow:hidden;touch-action:none;width:100%!important;height:100%!important;font:16px system-ui}canvas{outline:0;display:block}#load{position:absolute;inset:40% 0 auto;text-align:center;pointer-events:none}b{color:#a4ead3;font-size:30px}</style>
-<body><div id="load"><b>EASYHYPSE</b><p>Верхний Услон · Загружаем рельеф…</p></div><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("./offline.js");let timer=setInterval(()=>{if(document.querySelector("canvas")){document.getElementById("load")?.remove();clearInterval(timer)}},300)</script><script src="game/game.nocache.js"></script></body></html>
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="icon192.png"><meta name="theme-color" content="#122c31"><title>Easyhypse</title>
+<style>
+html,body{margin:0;background:#122c31;color:white;overflow:hidden;touch-action:none;width:100%!important;height:100%!important;font:16px system-ui}
+canvas{outline:0;display:block}#load{position:absolute;inset:40% 0 auto;text-align:center;pointer-events:none}b{color:#a4ead3;font-size:30px}
+nav{position:fixed;z-index:50;left:34%;top:min(4.225vh,3.26vw);transform:translate(-50%,-50%);display:flex;gap:.45em;font:bold min(1.94vh,1.50vw) system-ui}
+nav a{display:block;color:#b9ffea;text-decoration:none;border:1px solid #73b1a6;padding:.45em .68em;border-radius:.5em;background:#19434a;white-space:nowrap;touch-action:manipulation}
+nav a:hover,nav a:focus{background:#287165;color:white}
+@media(max-aspect-ratio:999/1000){nav{left:56.8%;top:22.56vw;font-size:3.02vw;gap:.36em}nav a{padding:.52em .48em}}
+</style>
+<body><nav><a href="easyhypse.apk" download>↓ APK</a><a href="easyhypse.jnlp" download>↓ JNLP</a></nav>
+<div id="load"><b>EASYHYPSE</b><p></p></div><script>
+function localize(n){
+ document.documentElement.lang=['ru','tt','en'][n];
+ const load=document.querySelector('#load p');
+ if(load)load.textContent=['Верхний Услон · Загружаем рельеф…','Югары Ослан · Рельеф йөкләнә…','Upper Uslon · Loading terrain…'][n];
+ document.querySelectorAll('nav a').forEach((a,i)=>a.title=[['Скачать для Android','Скачать для OpenWebStart'],['Android өчен йөкләү','OpenWebStart өчен йөкләү'],['Download for Android','Download for OpenWebStart']][n][i]);
+ try{localStorage.setItem('easyLocale',n)}catch(e){}
+}
+let lang=0;try{lang=Number(localStorage.getItem('easyLocale'))||0}catch(e){}
+localize(lang);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./offline.js').catch(()=>{});
+let timer=setInterval(()=>{if(document.querySelector("canvas")){document.getElementById("load")?.remove();clearInterval(timer)}},300)
+</script><script src="game/game.nocache.js"></script></body></html>
