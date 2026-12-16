@@ -1,8 +1,9 @@
 d:assets:assets:0:application/unknown:1
-t:uslon.txt:uslon-6d62482a688966e7349e92cb41f71ee3.txt:61498:text/plain:1
 t:ui.fnt:ui-e8a39840d71d9c89227cf08d15323ead.fnt:16197:application/unknown:1
-i:ui.png:ui-fb22dbd524a3bd890720795bd0919273.png:58521:image/png:1
 i:projection.png:projection-756bdc28a5d2857ea44296306e70b217.png:334757:image/png:1
+i:kazan.jpg:kazan-ac5df379dfc3d762385dee7e4c6c53c3.jpg:1400988:image/jpeg:1
+i:ui.png:ui-fb22dbd524a3bd890720795bd0919273.png:58521:image/png:1
+t:uslon.txt:uslon-6d62482a688966e7349e92cb41f71ee3.txt:61498:text/plain:1
 t:com/badlogic/gdx/graphics/g3d/particles/particles.fragment.glsl:particles.fragment-b90524761fdf09b0a836056d590c30b8.glsl:820:application/unknown:1
 t:com/badlogic/gdx/graphics/g3d/particles/particles.vertex.glsl:particles.vertex-f25b8b2fae10b9bfa09bfdd484923148.glsl:2886:application/unknown:1
 t:com/badlogic/gdx/graphics/g3d/shaders/default.fragment.glsl:default.fragment-e1c018bd48044c8b67c7bbc53145e540.glsl:5874:application/unknown:1
