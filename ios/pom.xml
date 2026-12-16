@@ -1,0 +1,22 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+ <modelVersion>4.0.0</modelVersion>
+ <groupId>org.easyhypse</groupId><artifactId>ios</artifactId><version>1.2</version>
+ <properties>
+  <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+  <maven.compiler.release>11</maven.compiler.release>
+  <robovm>2.3.27</robovm>
+ </properties>
+ <dependencies>
+  <dependency><groupId>com.badlogicgames.gdx</groupId><artifactId>gdx-backend-robovm</artifactId><version>1.13.1</version></dependency>
+  <dependency><groupId>com.badlogicgames.gdx</groupId><artifactId>gdx-platform</artifactId><version>1.13.1</version><classifier>natives-ios</classifier></dependency>
+  <dependency><groupId>com.mobidevelop.robovm</groupId><artifactId>robovm-rt</artifactId><version>${robovm}</version></dependency>
+  <dependency><groupId>com.mobidevelop.robovm</groupId><artifactId>robovm-objc</artifactId><version>${robovm}</version></dependency>
+  <dependency><groupId>com.mobidevelop.robovm</groupId><artifactId>robovm-cocoatouch</artifactId><version>${robovm}</version></dependency>
+ </dependencies>
+ <build><plugins>
+  <plugin><artifactId>maven-compiler-plugin</artifactId><version>3.13.0</version></plugin>
+  <plugin><groupId>com.mobidevelop.robovm</groupId><artifactId>robovm-maven-plugin</artifactId><version>${robovm}</version>
+   <configuration><archs>arm64</archs><os>ios</os><iosSkipSigning>true</iosSkipSigning></configuration>
+  </plugin>
+ </plugins></build>
+</project>

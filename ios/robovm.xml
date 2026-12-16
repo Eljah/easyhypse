@@ -1,0 +1,11 @@
+<config>
+ <executableName>Easyhypse</executableName>
+ <mainClass>org.easyhypse.IOSGame</mainClass>
+ <os>ios</os><arch>arm64</arch>
+ <iosInfoPList>Info.plist</iosInfoPList>
+ <iosSkipSigning>true</iosSkipSigning>
+ <resources><resource><directory>../assets</directory></resource></resources>
+ <forceLinkClasses><pattern>com.android.okhttp.**</pattern><pattern>org.apache.harmony.security.provider.cert.**</pattern></forceLinkClasses>
+ <libs><lib>z</lib></libs>
+ <frameworks><framework>UIKit</framework><framework>OpenGLES</framework><framework>QuartzCore</framework><framework>CoreGraphics</framework><framework>OpenAL</framework><framework>AudioToolbox</framework><framework>AVFoundation</framework><framework>GameController</framework></frameworks>
+</config>
