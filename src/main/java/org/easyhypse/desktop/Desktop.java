@@ -9,6 +9,18 @@ public class Desktop {
   c.setBackBufferConfig(8,8,8,8,24,0,4);
   c.useVsync(true);
   c.disableAudio(true);
-  new Lwjgl3Application(new Course(),c);
+  Course game=Boolean.getBoolean("easyhypse.smoke")?new Course(){
+   int frames;
+   @Override public void render(){
+    super.render();
+    if(++frames==12){
+     int error=com.badlogic.gdx.Gdx.gl.glGetError();
+     if(error!=0)throw new IllegalStateException("OpenGL error "+error);
+     System.out.println("Rendered 12 frames");
+     com.badlogic.gdx.Gdx.app.exit();
+    }
+   }
+  }:new Course();
+  new Lwjgl3Application(game,c);
  }
 }
