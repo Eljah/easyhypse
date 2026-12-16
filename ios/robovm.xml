@@ -1,7 +1,7 @@
 <config>
  <executableName>Easyhypse</executableName>
  <mainClass>org.easyhypse.IOSGame</mainClass>
- <os>ios</os><arch>arm64</arch>
+ <os>ios</os>
  <iosInfoPList>Info.plist</iosInfoPList>
  <iosSkipSigning>true</iosSkipSigning>
  <resources><resource><directory>../assets</directory></resource></resources>
