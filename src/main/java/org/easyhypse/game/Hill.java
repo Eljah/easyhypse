@@ -11,7 +11,10 @@ final class Hill {
  final FloatArray ticks=new FloatArray();
  final FloatArray lines=new FloatArray();
  private final FloatArray vertices=new FloatArray();
- private Mesh mesh,strokes;
+ private Mesh mesh,strokes,plain;
+ private final Texture kazan;
+ // WND1 centre (264,264) expressed in the coordinates used by Assets.java.
+ private static final float WEST=36*M-10000,NORTH=39*M-14900,SPAN=30720;
  private ShaderProgram shader;
  Hill(){
   String raw=Gdx.files.internal("uslon.txt").readString("UTF-8");
@@ -33,15 +36,34 @@ final class Hill {
    }
   }
   mesh=make(vertices);vertices.clear();
-  String v="attribute vec3 a_position; attribute vec3 a_color; uniform mat4 vp; varying vec3 tint; varying vec3 pos; void main(){pos=a_position;tint=a_color;gl_Position=vp*vec4(pos,1.);}";
-  String f="#ifdef GL_ES\nprecision highp float;\n#endif\nvarying vec3 pos; varying vec3 tint; uniform vec3 eye; uniform float show; void main(){"+
+  kazan=new Texture(Gdx.files.internal("kazan.jpg"),true);
+  kazan.setFilter(Texture.TextureFilter.MipMapLinearLinear,Texture.TextureFilter.Linear);
+  for(int i:new int[]{0,1,2,1,3,2})
+   vertex(WEST+(i%2)*SPAN,45,NORTH+(i/2)*SPAN,0,0,0);
+  plain=make(vertices);vertices.clear();
+  String v="attribute vec3 a_position; attribute vec3 a_color; uniform mat4 vp; uniform float background; varying vec3 tint; varying vec3 pos; void main(){pos=a_position;tint=a_color;gl_Position=vp*vec4(pos,1.);if(background>0.)gl_Position.z=.999*gl_Position.w;}";
+  String f="#ifdef GL_ES\nprecision highp float;\n#endif\nvarying vec3 pos; varying vec3 tint; uniform vec3 eye; uniform float show,background;"+
+    "uniform sampler2D photo;uniform vec2 origin;uniform float span;"+
+    "void main(){"+
     "float d=length(eye-pos);vec3 c=tint;"+
     "vec2 q=pos.xz;float ripple=sin(q.x*.51+sin(q.y*.32))*sin(q.y*.38+q.x*.21);"+
     "float grass=fract(sin(dot(floor(q*vec2(11.,5.)),vec2(12.9898,78.233)))*43758.545);"+
     "c+=vec3(.105,.09,.038)*((grass-.5)*(1.-smoothstep(3.,65.,d))+ripple*.45*(1.-smoothstep(15.,180.,d)));"+
     "if(pos.y<46.)c+=.046*sin(q.y*1.5+sin(q.x*.7));float b=abs(fract(pos.y/5.+.5)-.5);"+
     "if(show>0. && pos.y>46.) c=mix(c,vec3(.55,.23,.04),1.-smoothstep(.012,.025+min(.07,d*.00009),b));"+
-    "float fog=1.-exp(-.00079*d);gl_FragColor=vec4(mix(c,vec3(.81,.89,.88),fog),1.);}";
+    "if(background>=0.){"+
+    " vec2 uv=(q-origin)/span;"+
+    " vec3 rgb=texture2D(photo,uv,-3.).rgb;"+
+    " float water=1.-smoothstep(.09,.23,dot(rgb,vec3(.3,.55,.15)));"+
+    " rgb=mix(rgb*1.15,vec3(.10,.39,.52)+rgb*.65,water*.86);"+
+    " if(background>0.){"+
+    "  float edge=min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y))*span;"+
+    "  float haze=max(smoothstep(8500.,20500.,d),1.-smoothstep(0.,1600.,edge));"+
+    "  rgb=mix(rgb,vec3(.64,.83,.93),haze);c=rgb;"+
+    " }else if(pos.y<46.)c=mix(c,rgb,smoothstep(80.,580.,d));"+
+    "}"+
+    "float fog=background<0.?1.-exp(-.00079*d):1.-exp(-.000068*d);"+
+    "gl_FragColor=vec4(mix(c,vec3(.76,.87,.92),fog),1.);}";
   shader=new ShaderProgram(v,f);
   if(!shader.isCompiled())throw new IllegalStateException(shader.getLog());
  }
@@ -49,13 +71,24 @@ final class Hill {
   return new Mesh(true,a.size/6,0,new VertexAttribute(VertexAttributes.Usage.Position,3,"a_position"),new VertexAttribute(VertexAttributes.Usage.ColorUnpacked,3,"a_color")).setVertices(a.items,0,a.size);
  }
  void draw(PerspectiveCamera cam,boolean show,boolean marks){
+  draw(cam,show,marks,true);
+ }
+ void draw(PerspectiveCamera cam,boolean show,boolean marks,boolean landscape){
   shader.bind();shader.setUniformMatrix("vp",cam.combined);shader.setUniformf("eye",cam.position);
+  kazan.bind(0);shader.setUniformi("photo",0);
+  shader.setUniformf("origin",WEST,NORTH);shader.setUniformf("span",SPAN);
+  if(landscape){
+   // Background pass keeps the headset's near/far planes and depth precision intact.
+   shader.setUniformf("background",1f);shader.setUniformf("show",0f);
+   Gdx.gl.glDepthMask(false);plain.render(shader,GL20.GL_TRIANGLES);Gdx.gl.glDepthMask(true);
+  }
+  shader.setUniformf("background",landscape?0f:-1f);
   shader.setUniformf("show",show?1:0);mesh.render(shader,GL20.GL_TRIANGLES);
   if(show&&marks&&strokes!=null){
    shader.setUniformf("show",0);strokes.render(shader,GL20.GL_TRIANGLES);
   }
  }
- void dispose(){mesh.dispose();if(strokes!=null)strokes.dispose();shader.dispose();}
+ void dispose(){plain.dispose();kazan.dispose();mesh.dispose();if(strokes!=null)strokes.dispose();shader.dispose();}
  float at(int x,int z){return h[Math.max(0,Math.min(160,z+40))][Math.max(0,Math.min(160,x+40))];}
  float height(float x,float z){
   int i=(int)Math.floor(x),j=(int)Math.floor(z);

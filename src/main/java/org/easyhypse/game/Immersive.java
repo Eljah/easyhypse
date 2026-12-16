@@ -15,7 +15,7 @@ public class Immersive extends Course {
  private final Matrix4 hand=new Matrix4(),labelPlane=new Matrix4(),tmp=new Matrix4();
  private final Vector3 origin=new Vector3(),head=new Vector3(),point=new Vector3(),table=new Vector3();
  private final Quaternion q=new Quaternion();
- private float yaw,rotation,zoomFactor=1,held;
+ private float yaw,rotation,zoomFactor=1,held,tableDrop=.80f,tableEye;
  private boolean anchored,turned;
  private final VrMotion motion=new VrMotion();
  private boolean steps=true,help,mini,exiting,jogging;
@@ -25,7 +25,9 @@ public class Immersive extends Course {
  protected void exitVR(){Gdx.app.exit();}
  private void locateModel(){
   tableYaw=look*DEG;
-  table.set(head).add(.86f*MathUtils.sin(look),0,-.86f*MathUtils.cos(look));
+  // Local tracking has no floor. Anchor at half stand height for 1.49 m eyes.
+  tableEye=head.y;
+  table.set(head).add(1.05f*MathUtils.sin(look),-tableDrop,-1.05f*MathUtils.cos(look));
   rotation=0;zoomFactor=1;
  }
  private String mode(){
@@ -88,7 +90,10 @@ public class Immersive extends Course {
   if(mini||!active||held>0||exitHeld>0){
    if(mini&&active){
     if(Math.abs(a[1])>.15f)rotation+=a[1]*dt*80;
-    zoomFactor=MathUtils.clamp(zoomFactor+dt*forward,.55f,1.7f);
+    if(Math.abs(strafe)>Math.abs(forward)){
+     tableDrop=MathUtils.clamp(tableDrop-strafe*dt*.42f,.25f,1.12f);
+     table.y=tableEye-tableDrop;
+    }else zoomFactor=MathUtils.clamp(zoomFactor+dt*forward,.55f,1.7f);
    }
    motion.reset();run.step(dt,0,0);
   }else{
@@ -117,7 +122,7 @@ public class Immersive extends Course {
   body.idt().translate(cx,cy,cz).rotate(Vector3.Y,-yaw*DEG)
     .translate(-origin.x,-origin.y,-origin.z);
   float k=.00055f*zoomFactor;
-  model.idt().translate(table.x,table.y-.49f,table.z)
+  model.idt().translate(table.x,table.y-.38f,table.z)
     .rotate(Vector3.Y,rotation-tableYaw).scale(k,3*k,k).translate(-(run.east+40)*M,-70,-(run.south+40)*M);
  }
  private void shapes(Matrix4 m){
@@ -138,7 +143,7 @@ public class Immersive extends Course {
   }
   Gdx.gl.glDepthMask(true);Gdx.gl.glEnable(GL20.GL_DEPTH_TEST);
   Gdx.gl.glDisable(GL20.GL_BLEND);
-  hill.draw(cam,mini||(run.aids&LINES)!=0,marks);
+  hill.draw(cam,mini||(run.aids&LINES)!=0,marks,!mini);
   shapes(cam.combined);
   for(int i=1;i<8;i++)if(!run.duplicate(i)){
    float x=run.X[i]+run.east,z=run.Z[i]+run.south,h=hill.height(x,z);
@@ -171,7 +176,7 @@ public class Immersive extends Course {
   if(mini){
    // Top of the paper is north, aligned with the model below.
    float k=80*M*.00055f*zoomFactor/400;
-   hand.set(pv).translate(table.x,table.y-.11f,table.z)
+   hand.set(pv).translate(table.x,table.y,table.z)
     .rotate(Vector3.Y,rotation-tableYaw).rotate(Vector3.X,-90).scale(k,k,k);
    paperMap(hand,true);
   }
@@ -259,7 +264,7 @@ public class Immersive extends Course {
   row(10,"R",tr("Нажать · ","Бас · ","Click · ")+stepName());
   row(11,"R",tr("Держать стик 2 с · выход","Стикка 2 с бас · чыгу","Hold stick 2s · exit VR"));
   row(12,"L",tr("Курок · вернуть карту","Курок · карта","Trigger · return to map"));
-  label(tr("Макет · L масштаб, R вращение","Макет · L зурлык, R бору","Model · L zoom, R rotate"),0,-258,18,mint);
+  label(tr("L масштаб / высота · R поворот","L зурлык / биеклек · R бору","L zoom / height · R rotate"),0,-258,18,mint);
   batch.end();
  }
  private void row(int i,String key,String action){
