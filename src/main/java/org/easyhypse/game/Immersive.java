@@ -12,6 +12,9 @@ import static org.easyhypse.game.Run.*;
 public class Immersive extends Course {
  protected final float[] frameData=new float[66];
  private final Matrix4 view=new Matrix4(),body=new Matrix4(),model=new Matrix4(),pv=new Matrix4();
+ private static final float PAPER_SCALE=.00072f,DIAL_LIFT=.04f;
+ private final Matrix4 paperPose=new Matrix4();
+ private final Vector3 localEye=new Vector3();
  private final Matrix4 hand=new Matrix4(),labelPlane=new Matrix4(),tmp=new Matrix4();
  private final Vector3 origin=new Vector3(),head=new Vector3(),point=new Vector3(),table=new Vector3();
  private final Quaternion q=new Quaternion();
@@ -39,6 +42,7 @@ public class Immersive extends Course {
   return m.set(point.set(a[p],a[p+1],a[p+2]),q.set(a[p+3],a[p+4],a[p+5],a[p+6]));
  }
  public void recenter(){
+  bearing.visible=false;
   anchored=false;buttons=0;turned=false;held=exitHeld=0;
   mini=help=exiting=jogging=false;notice=4;motion.reset();
  }
@@ -113,6 +117,16 @@ public class Immersive extends Course {
    run.yaw=yaw+look;
   }
   events(dt,old,before);
+  bearing.visible=false;
+  if(((int)a[3]&1)!=0){
+   instrumentPose(paperPose.idt(),4,.093f);
+   if(active&&compass&&!help&&((int)a[3]&2)!=0&&!run.finished()){
+    tmp.set(paperPose).inv();
+    localEye.set(head).mul(tmp);
+    point.set(a[11],a[12]+DIAL_LIFT,a[13]).mul(tmp);
+    bearing.project(run,localEye.x,localEye.y,localEye.z,point.x,point.y,point.z,400*PAPER_SCALE);
+   }
+  }
   float x=run.x+run.east,z=run.z+run.south;
   float cx=x*M,cz=z*M,cy=hill.height(x,z)+1.28f;
   if(external()&&!mini){
@@ -181,10 +195,10 @@ public class Immersive extends Course {
    paperMap(hand,true);
   }
   if(((int)frameData[3]&1)!=0){
-   instrument(4,.093f,.00072f);
+   hand.set(pv).mul(paperPose).scale(PAPER_SCALE,PAPER_SCALE,PAPER_SCALE);
    if(help)guideCard();else paperMap(hand,false);
   }
-  if(compass&&((int)frameData[3]&2)!=0)dial();
+  if(compass&&!bearing.visible&&((int)frameData[3]&2)!=0)dial();
   if(notice>0||exitHeld>.2f||held>.15f||warning>0){
    float k=.0011f;
    hand.set(pv).translate(head).rotate(Vector3.Y,-look*DEG).translate(0,.28f,-1.1f).scale(k,k,k);
@@ -207,6 +221,7 @@ public class Immersive extends Course {
   if(floating)paper.a=.38f;
   shapes(m);map();paper.a=alpha;
   if(!floating){
+   if(bearing.visible)plotBearing();
    rect(dark,-200,200,400,49);
    rect(warning>0?course:dark,-200,-250,400,50);
   }
@@ -219,7 +234,8 @@ public class Immersive extends Course {
   label(tr("Сечение 5 м","Адым 5 м","Interval 5 m"),-90,-178,13,ink);
   if(!floating){
    String target=run.finished()?tr("Финиш","Финиш","Finish"):tr("КП ","КП ","CP ")+run.next;
-   label(target+"    "+pad((int)run.time/60)+":"+pad((int)run.time%60)+"    "+
+   if(bearing.visible)label(target+"    "+bearingText(),0,224,26,mint);
+   else label(target+"    "+pad((int)run.time/60)+":"+pad((int)run.time%60)+"    "+
     (run.eligible()?run.points()+tr(" очк."," очко"," pts"):tr("Тренировка","Күнегү","Training")),0,224,21,white);
    String hint=tr("Левый курок · управление","Сул курок · идарә","Left trigger · controls");
    if(jogging)hint=tr("Бег на месте","Урында йөгерү","Running in place");
@@ -237,12 +253,12 @@ public class Immersive extends Course {
  }
  // Grip positions anchor the instruments. Face the midpoint of both eyes,
  // using gravity as up so the Touch grip axes can never turn text upside down.
- private void instrument(int i,float lift,float k){
+ private void instrumentPose(Matrix4 m,int i,float lift){
   float x=frameData[i],y=frameData[i+1]+lift,z=frameData[i+2];
   float dx=head.x-x,dy=head.y-y,dz=head.z-z;
   float horizontal=(float)Math.sqrt(dx*dx+dz*dz);
-  hand.set(pv).translate(x,y,z).rotate(Vector3.Y,horizontal<.04f?-look*DEG:MathUtils.atan2(dx,dz)*DEG)
-    .rotate(Vector3.X,-MathUtils.atan2(dy,horizontal)*DEG).scale(k,k,k);
+  m.translate(x,y,z).rotate(Vector3.Y,horizontal<.04f?-look*DEG:MathUtils.atan2(dx,dz)*DEG)
+    .rotate(Vector3.X,-MathUtils.atan2(dy,horizontal)*DEG);
  }
  private String on(boolean yes){return yes?" +":" −";}
  private String stepName(){return tr("Бег на месте","Урында йөгерү","Run in place")+on(steps);}
@@ -264,6 +280,7 @@ public class Immersive extends Course {
   row(10,"R",tr("Нажать · ","Бас · ","Click · ")+stepName());
   row(11,"R",tr("Держать стик 2 с · выход","Стикка 2 с бас · чыгу","Hold stick 2s · exit VR"));
   row(12,"L",tr("Курок · вернуть карту","Курок · карта","Trigger · return to map"));
+  label(tr("Компас на карту · азимут","Компасны картага куй · азимут","Compass over map · bearing"),0,-234,15,white);
   label(tr("L масштаб / высота · R поворот","L зурлык / биеклек · R бору","L zoom / height · R rotate"),0,-258,18,mint);
   batch.end();
  }
@@ -273,7 +290,7 @@ public class Immersive extends Course {
  private void dial(){
   // Level compass at the grip. Local +Y on the dial follows grip forward.
   // Body yaw maps tracking space to the course, including snap turns.
-  hand.set(pv).translate(frameData[11],frameData[12]+.04f,frameData[13])
+  hand.set(pv).translate(frameData[11],frameData[12]+DIAL_LIFT,frameData[13])
     .rotate(Vector3.Y,-gripHeading*DEG).rotate(Vector3.X,-90).scale(.00098f,.00098f,.00098f);
   float a=VrMotion.northAngle(yaw,gripHeading);
   shapes(hand);s.setColor(dark);s.circle(0,0,76,48);ring(mint,0,0,72,2);
@@ -289,7 +306,7 @@ public class Immersive extends Course {
   text(hand);label("N",x*59,y*59,15,white);
   batch.end();
   // Only the numeric readout faces the reader, below the physical dial.
-  instrument(11,.04f,.00084f);hand.translate(0,-120,0);
+  instrumentPose(hand.set(pv),11,DIAL_LIFT);hand.scale(.00084f,.00084f,.00084f);hand.translate(0,-120,0);
   shapes(hand);rect(dark,-38,-16,76,32);s.end();
   text(hand);label(((Math.round(-a*DEG)%360+360)%360)+"°",0,0,21,white);batch.end();
  }

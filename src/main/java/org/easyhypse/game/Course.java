@@ -15,6 +15,16 @@ import static org.easyhypse.game.Run.CAMERA;
 
 public class Course extends ApplicationAdapter {
  final Run run=new Run();
+ final Bearing bearing=new Bearing();
+ private int mapFinger=-1;
+ private boolean erase;
+ private float tapX,tapY;
+ private boolean onMap(float a,float f){
+  return side>0&&a>=left&&a<=left+side&&f>=bottom&&f<=bottom+side;
+ }
+ private void pick(float a,float f){
+  bearing.select(run,80*MathUtils.clamp((a-left)/side,0,1),80*MathUtils.clamp((bottom+side-f)/side,0,1));
+ }
  private final int[] X=run.X,Z=run.Z;
  Hill hill;
  protected int lang;
@@ -122,6 +132,13 @@ public class Course extends ApplicationAdapter {
     if(mobile()&&Vector2.dst(a,f,stickX(),stickY())<55){
      stick=p;ox=stickX();oy=stickY();drag(a,f,p);return true;
     }
+    if(onMap(a,f)&&!run.finished()){
+     if(mapFinger!=-1)return true;
+     mapFinger=p;tapX=a;tapY=f;
+     erase=bearing.visible&&Vector2.dst(a,f,mx(bearing.x),my(bearing.z))<10;
+     if(!erase)pick(a,f);
+     return true;
+    }
     if(f<vy||f>vy+vh||a>vw)return false;
     if(external()&&a>vw-54&&f>vy+vh-138){change(f>vy+vh-90?-8:8);return true;}
     if(!mobile()&&(a<vw*.42f||a<104||b==Input.Buttons.RIGHT)){
@@ -132,6 +149,11 @@ public class Course extends ApplicationAdapter {
     return true;
    }
    void drag(float a,float f,int p){
+    if(p==mapFinger){
+     if(Vector2.dst(a,f,tapX,tapY)>5)erase=false;
+     if(!erase)pick(a,f);
+     return;
+    }
     if(p==stick){move=MathUtils.clamp((f-oy)/32,-1,1);turn=MathUtils.clamp((a-ox)/42,-1,1);}
     if(p==look){
      
@@ -140,15 +162,15 @@ public class Course extends ApplicationAdapter {
     }
    }
    public boolean touchDragged(int x,int y,int p){drag(x/scale,H-y/scale,p);return true;}
-   public boolean touchUp(int x,int y,int p,int b){release(p);return true;}
+   public boolean touchUp(int x,int y,int p,int b){if(p==mapFinger&&erase)bearing.visible=false;release(p);return true;}
    public boolean touchCancelled(int x,int y,int p,int b){release(p);return true;}
   });
  }
- private void release(int p){if(stick==p){stick=-1;turn=move=0;}if(look==p)look=-1;}
+ private void release(int p){if(p==mapFinger)mapFinger=-1;if(stick==p){stick=-1;turn=move=0;}if(look==p)look=-1;}
  public void pause(){releaseControls();}
- private void releaseControls(){release(stick);release(look);}
+ private void releaseControls(){release(stick);release(look);mapFinger=-1;}
  void aid(int i){run.toggle(1<<i);pitch=orbit=0;}
- void restart(){run.reset();hill.select(run);pitch=orbit=flash=warning=0;releaseControls();}
+ void restart(){bearing.visible=false;run.reset();hill.select(run);pitch=orbit=flash=warning=0;releaseControls();}
  boolean external(){return (run.aids&CAMERA)!=0;}
  void change(float d){if(external())zoom=MathUtils.clamp(zoom+d,5,185);}
  public void resize(int width,int height){
@@ -175,7 +197,7 @@ public class Course extends ApplicationAdapter {
  }
  void events(float dt,int old,int before){
   if(before!=run.penalties)warning=2.5f;else warning-=dt;
-  if(old!=run.next)warning=0;
+  if(old!=run.next){warning=0;bearing.visible=false;mapFinger=-1;}
   if(old!=run.next&&run.finished()){history.finish(run);save();}
   if(old!=run.next)flash=1.8f;else flash-=dt;
  }
@@ -189,8 +211,15 @@ public class Course extends ApplicationAdapter {
   s.end();
   Gdx.gl.glDisable(GL20.GL_SCISSOR_TEST);
   world();
-  paint();map();hud();s.end();
-  batch.begin();labels();batch.end();if(panel!=0)dialog();
+  paint();map();hud();
+  if(bearing.visible){
+   plotBearing();
+   rect(dark,badgeX()-68,bottom+side-36,136,32);
+  }
+  s.end();
+  batch.begin();labels();
+  if(bearing.visible)label(bearingText(),badgeX(),bottom+side-20,17,mint);
+  batch.end();if(panel!=0)dialog();
  }
  void paint(){
   Gdx.gl.glEnable(GL20.GL_BLEND);Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA,GL20.GL_ONE_MINUS_SRC_ALPHA);
@@ -308,6 +337,27 @@ public class Course extends ApplicationAdapter {
   s.setColor(color);
   float a=MathUtils.sin(angle)*radius,b=MathUtils.cos(angle)*radius;
   s.triangle(x+a,y+b,x-a*.7f-b*.63f,y-b*.7f+a*.63f,x-a*.7f+b*.63f,y-b*.7f-a*.63f);
+ }
+ private float badgeX(){return left+(bearing.x<40?side-72:108);}
+ String bearingText(){
+  return tr("Азимут","Азимут","Bearing")+"  "+(bearing.degrees<0?"−":bearing.degrees+"°");
+ }
+ void plotBearing(){
+  float x=mx(bearing.x),y=my(bearing.z),tx=mx(X[run.next]),ty=my(Z[run.next]);
+  float length=Vector2.dst(x,y,tx,ty);
+  if(length>1){
+   float dx=(tx-x)/length,dy=(ty-y)/length;
+   s.setColor(white);s.rectLine(x,y,tx,ty,5);
+   s.setColor(blue);s.rectLine(x,y,tx,ty,2.8f);
+   if(length>24){
+    float a=MathUtils.atan2(dx,dy),k=length-Math.min(length*.35f,side*.023f+7);
+    pointer(white,x+k*dx,y+k*dy,a,10);
+    pointer(blue,x+k*dx,y+k*dy,a,8);
+   }
+  }
+  s.setColor(white);s.circle(x,y,7,24);
+  s.setColor(blue);s.circle(x,y,5,24);
+  s.setColor(white);s.circle(x,y,1.8f,12);
  }
  void map(){
   rect(paper,left,bottom,side,side);
@@ -461,11 +511,12 @@ public class Course extends ApplicationAdapter {
     tr("Штрихи внутрь кольца означают яму,","Штрихлар эчкә караса, бу чокыр,","Ticks pointing inward mean a depression,"),
     tr("наружу означают холм.","тышка караса, калкулык.","outward ticks mean a hill."),
     tr("Оранжевый конец стрелки смотрит на север.","Кызгылт сары оч төньякны күрсәтә.","The orange needle points north."),
+    tr("Коснитесь карты для азимута до КП.","КПга азимут өчен картага басыгыз.","Tap the map for a bearing to the next CP."),
     tr("Компас и штрихи разрешены в зачёте.","Компас һәм штрихлар исәпкә тәэсир итми.","Compass and ticks are allowed for scoring.")
    ,tr("Чужой КП в радиусе 10 м даёт +30 с.","Ялгыш КПга 10 м якынайсаң, +30 с.","Wrong CP within 10 m adds 30 seconds."),
     tr("В бабочке вернитесь в центр на 4 и 7.","Күбәләктә 4 һәм 7 өчен үзәккә кайт.","Butterfly: return to the hub for 4 and 7.")
    };
-   for(int i=0;i<rows.length;i++)label(rows[i],x,y+20+(5-i)*Math.min(27,edge/6),Math.min(13,w/27),i==4||i==8?mint:white);
+   for(int i=0;i<rows.length;i++)label(rows[i],x,y+20+(5-i)*Math.min(25,edge/7),Math.min(13,w/27),i==4||i==8?mint:white);
 
   }
   batch.end();
